@@ -33,6 +33,8 @@ jobs:
       - run: cargo +stable fmt --all -- --check
       - run: cargo +stable clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo +stable test --locked --workspace
+      - if: runner.os == 'Linux'
+        run: python3 scripts/test_zenodo_deposit.py
 
   msrv:
     name: MSRV 1.89
