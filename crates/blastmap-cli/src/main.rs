@@ -91,6 +91,10 @@ enum Command {
         service: String,
         #[arg(long, default_value_t = 15)]
         limit: usize,
+        /// Only the sites ranked up to this (compare a 10,000-site snapshot's
+        /// top 1,000 with other top-1,000 figures).
+        #[arg(long)]
+        ranked: Option<u32>,
         #[arg(long)]
         json: bool,
     },
@@ -101,8 +105,24 @@ enum Command {
         /// Rows in the blast-radius table.
         #[arg(long, default_value_t = 15)]
         top: usize,
+        /// Only the sites ranked up to this.
+        #[arg(long)]
+        ranked: Option<u32>,
         #[arg(long)]
         json: bool,
+    },
+    /// Draw a reproducible stratified sample of attributions as a CSV
+    /// review sheet: per service, sites with the provider attributed and
+    /// the raw records that led to it.
+    Sample {
+        snapshot: PathBuf,
+        /// Attributions per service (dns, cdn, hosting, ca).
+        #[arg(long, default_value_t = 50)]
+        per_service: usize,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        #[arg(long)]
+        out: PathBuf,
     },
     /// What changed between two snapshots: provider moves, new and ended
     /// single points of failure, blast-radius changes.
@@ -148,6 +168,65 @@ macro_rules! out {
         use std::io::Write as _;
         writeln!(std::io::stdout(), $($t)*)?
     }};
+}
+
+/// Up to `per_service` attributions per service, chosen by a hash of the
+/// site and `seed`: `[service, rank, site, provider, party, dependence,
+/// evidence, records]`.
+fn sample(obs: &[blastmap_core::Observation], per_service: usize, seed: u64) -> Vec<[String; 8]> {
+    let mut out = Vec::new();
+    for service in Service::ALL {
+        let mut rows: Vec<(u64, [String; 8])> = Vec::new();
+        for o in obs.iter().filter(|o| matches!(o.subject, blastmap_core::Subject::Site { .. })) {
+            let Some(uses) = o.uses.get(&service).filter(|u| !u.is_empty()) else { continue };
+            let records = match service {
+                Service::Dns => format!("NS {}", o.raw.ns.join(" ")),
+                Service::Cdn | Service::Hosting => format!(
+                    "{} → CNAME {} → AS {}",
+                    o.raw.web_name.clone().unwrap_or_default(),
+                    if o.raw.cname.is_empty() { "-".into() } else { o.raw.cname.join(" ") },
+                    o.raw
+                        .asns
+                        .iter()
+                        .map(|a| a.map(|n| n.to_string()).unwrap_or("?".into()))
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                ),
+                Service::Ca => format!("issuer O={}", o.raw.issuer_org.clone().unwrap_or_default()),
+            };
+            let key =
+                blastmap_core::model::fnv1a(format!("{seed}:{}:{}", service.as_str(), o.subject.domain()).as_bytes());
+            for u in uses {
+                rows.push((
+                    key,
+                    [
+                        service.as_str().to_owned(),
+                        o.rank.map(|r| r.to_string()).unwrap_or_default(),
+                        o.subject.domain().to_owned(),
+                        u.provider.clone(),
+                        format!("{:?}", u.party).to_lowercase(),
+                        format!("{:?}", dependence(uses)).to_lowercase(),
+                        u.evidence.join(" "),
+                        records.clone(),
+                    ],
+                ));
+            }
+        }
+        rows.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        out.extend(rows.into_iter().take(per_service).map(|(_, r)| r));
+    }
+    out
+}
+
+/// Keeps provider zones and the sites ranked up to `ranked`.
+fn ranked_only(obs: Vec<blastmap_core::Observation>, ranked: Option<u32>) -> Vec<blastmap_core::Observation> {
+    match ranked {
+        None => obs,
+        Some(n) => obs
+            .into_iter()
+            .filter(|o| !matches!(o.subject, blastmap_core::Subject::Site { .. }) || o.rank.is_some_and(|r| r <= n))
+            .collect(),
+    }
 }
 
 fn main() -> std::process::ExitCode {
@@ -285,9 +364,10 @@ fn run(cli: Cli) -> Result<()> {
                 }
             }
         }
-        Command::Concentration { snapshot, service, limit, json } => {
+        Command::Concentration { snapshot, service, limit, ranked, json } => {
             let Some(service) = Service::parse(&service) else { bail!("unknown service {service:?}") };
             let (_, obs) = load(&snapshot)?;
+            let obs = ranked_only(obs, ranked);
             let c = Graph::new(&obs, Catalog::builtin().zone_roles()).concentration(service);
             if json {
                 out!("{}", serde_json::to_string_pretty(&c)?);
@@ -306,14 +386,38 @@ fn run(cli: Cli) -> Result<()> {
                 out!("  {:<34} {:>6.1}% {:>9} {:>8}", p.provider, p.share * 100.0, p.sites, p.critical);
             }
         }
-        Command::Report { snapshot, top, json } => {
-            let (m, obs) = load(&snapshot)?;
+        Command::Report { snapshot, top, ranked, json } => {
+            let (mut m, obs) = load(&snapshot)?;
+            let obs = ranked_only(obs, ranked);
+            if let Some(r) = ranked {
+                m.top = m.top.min(r);
+            }
             let r = blastmap_core::report::report(&obs, &Catalog::builtin().zone_roles(), top);
             if json {
                 out!("{}", serde_json::to_string_pretty(&r)?);
             } else {
                 out!("{}", r.to_markdown(&m));
             }
+        }
+        Command::Sample { snapshot, per_service, seed, out: path } => {
+            let (m, obs) = load(&snapshot)?;
+            let rows = sample(&obs, per_service, seed);
+            let field = |v: &str| {
+                if v.contains([',', '"', '\n']) { format!("\"{}\"", v.replace('"', "\"\"")) } else { v.to_owned() }
+            };
+            let mut csv = String::from("service,rank,site,provider,party,dependence,evidence,records,verdict,note\n");
+            for r in &rows {
+                csv.push_str(&r.iter().map(|c| field(c)).collect::<Vec<_>>().join(","));
+                csv.push_str(",,\n");
+            }
+            std::fs::write(&path, csv).with_context(|| format!("writing {}", path.display()))?;
+            out!(
+                "{} attributions from {} ({}) in {} (seed {seed}); fill in verdict: correct / wrong / unclear",
+                rows.len(),
+                snapshot.display(),
+                m.finished_at,
+                path.display()
+            );
         }
         Command::Diff { before, after, limit, json } => {
             let (mb, ob) = load(&before)?;

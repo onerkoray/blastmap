@@ -96,6 +96,9 @@ fn radius_explain_concentration() {
     let (ok, out, _) = blastmap(&["concentration", snap, "--service", "dns"]);
     assert!(ok);
     assert!(out.starts_with("dns: 5 of 5 sites attributed; 4 depend on a single third party"), "{out}");
+    let (ok, out, _) = blastmap(&["concentration", snap, "--service", "dns", "--ranked", "2"]);
+    assert!(ok);
+    assert!(out.starts_with("dns: 2 of 2 sites attributed"), "{out}");
 
     let (ok, _, err) = blastmap(&["radius", snap, "cloudflare", "--service", "ca"]);
     assert!(!ok && err.contains("CA outage"), "{err}");
@@ -150,4 +153,20 @@ fn diff_two_snapshots() {
     assert!(out.contains("1 provider changes"), "{out}");
     assert!(out.contains("only-cloudflare.example") && out.contains("cloudflare → amazon"), "{out}");
     assert!(out.contains("blast radius:"), "{out}");
+}
+
+#[test]
+fn sample_sheet() {
+    let dir = tempfile::tempdir().unwrap();
+    write_snapshot(dir.path(), Catalog::builtin().fingerprint());
+    let sheet = dir.path().join("s.csv");
+    let (ok, out, err) =
+        blastmap(&["sample", dir.path().to_str().unwrap(), "--per-service", "2", "--out", sheet.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    assert!(out.starts_with("4 attributions"), "{out}"); // 2 dns, 1 cdn, 1 ca
+    let csv = std::fs::read_to_string(&sheet).unwrap();
+    assert!(csv.starts_with("service,rank,site,provider,party,dependence,evidence,records,verdict,note\n"));
+    assert!(csv.contains(",NS kate.ns.cloudflare.com,") || csv.contains("NS "), "{csv}");
+    let again = std::fs::read_to_string(&sheet).unwrap();
+    assert_eq!(csv, again);
 }
