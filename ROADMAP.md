@@ -11,12 +11,14 @@
 
 ## v0.2 — first public dataset
 
-- [ ] Weekly scheduled measurement (top 10,000, with TLS) published as releases with a DOI
+- [x] Weekly scheduled measurement (top 10,000, with TLS, two resolvers) published as releases `snapshot-YYYY-MM-DD`, with the change since the previous one; the explorer rebuilds on each
+- [ ] A DOI for each release (Zenodo)
 - [x] Ownership inference from SOA records and certificate SANs (fewer false "third parties")
 - [x] Unlisted name-server zones measured as providers, so their own DNS dependencies cascade
 - [ ] Validation against Kashaf et al. (IMC 2020) and Internet Society Pulse ([METHODOLOGY.md §7](docs/METHODOLOGY.md#7-validation-plan))
 - [ ] CA infrastructure: OCSP and CRL hosts and their DNS
-- [ ] Repeated web-front lookups through several resolvers, so DNS-steered multi-CDN sites count as redundant
+- [x] Web-front lookups through a second resolver, so CDNs steered per resolver count as redundant
+- [ ] Repeated lookups over time, for steering that changes by the minute
 
 ## v0.3 — the series and the explorer
 

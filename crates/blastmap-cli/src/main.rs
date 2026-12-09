@@ -45,6 +45,11 @@ enum Command {
         /// DNS-over-HTTPS endpoint (JSON form).
         #[arg(long, default_value = "https://cloudflare-dns.com/dns-query")]
         resolver: String,
+        /// Further DoH endpoints asked for each site's web front (repeatable),
+        /// e.g. https://dns.google/resolve: providers seen through any of
+        /// them are recorded.
+        #[arg(long = "also-resolver")]
+        also_resolver: Vec<String>,
         /// Queries per second, across all workers.
         #[arg(long, default_value_t = 40)]
         qps: u32,
@@ -158,6 +163,7 @@ fn run(cli: Cli) -> Result<()> {
             asn_id,
             out,
             resolver,
+            also_resolver,
             qps,
             concurrency,
             tls,
@@ -183,6 +189,10 @@ fn run(cli: Cli) -> Result<()> {
             );
             let collector = Arc::new(Collector {
                 doh: Doh::new(&resolver, qps, &blastmap_collect::user_agent())?,
+                also: also_resolver
+                    .iter()
+                    .map(|r| Doh::new(r, qps, &blastmap_collect::user_agent()))
+                    .collect::<anyhow::Result<_>>()?,
                 asn: asn_table,
                 catalog: Catalog::builtin(),
                 tls: tls.then(blastmap_collect::tls::connector),

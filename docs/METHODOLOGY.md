@@ -44,7 +44,11 @@ For every subject (site or provider zone):
 | Name-server zone SOA | `SOA` of each zone in §1's second list, copied into the site's record as `ns_soa` | |
 
 DNS is resolved through a public DNS-over-HTTPS resolver (JSON form), by
-default Cloudflare's `https://cloudflare-dns.com/dns-query`. The resolver
+default Cloudflare's `https://cloudflare-dns.com/dns-query`. With
+`--also-resolver`, the web front is looked up again through each further
+resolver (the weekly snapshots add Google's `https://dns.google/resolve`),
+and the CNAME targets and addresses of all answers are kept: a site whose
+traffic DNS steers between CDNs shows every CDN any resolver returned. The resolver
 does all recursion, so blastmap never contacts a site's name servers
 directly. Lookups are retried once on SERVFAIL or a transport error. A
 lookup that still fails is recorded in the observation's `errors`, and the
@@ -187,8 +191,9 @@ fixed list, with fractional counting for multi-provider sites.
   the same list two hours apart (`blastmap diff`) disagreed on the CDN of 6
   of 1,000 sites and on the hosting network of 11, among them pinterest.com
   (Fastly → Akamai) and php.net (bunny.net + CDN77 → bunny.net). Such a site is redundant in practice but can look
-  critical in one snapshot. Repeated lookups through more than one resolver
-  are planned.
+  critical in one snapshot. Weekly snapshots ask two resolvers for the web
+  front and keep both answers (§2), which catches steering that differs
+  by resolver but not steering that differs only over time.
 - **Transitive dependencies are followed only through catalogued zones.**
   A dependency through an unlisted provider's own infrastructure is not
   seen.

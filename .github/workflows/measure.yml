@@ -1,7 +1,8 @@
 name: Measure
 
-# Weekly snapshot. Until the first dataset release the snapshot is kept as a
-# workflow artifact; publishing (release + DOI) is added in v0.2.
+# Weekly snapshot, published as a GitHub release `snapshot-YYYY-MM-DD` with
+# the snapshot archive, its checksum and the change since the previous
+# release. The explorer is then rebuilt on the new snapshot.
 on:
   schedule:
     - cron: "17 3 * * 1"
@@ -10,6 +11,10 @@ on:
       top:
         description: "How many sites of the Tranco list"
         default: "10000"
+      publish:
+        description: "Publish a release (false: keep the snapshot as a workflow artifact only)"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -21,7 +26,14 @@ concurrency:
 jobs:
   measure:
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 240
+    permissions:
+      contents: write   # create the release
+      actions: write    # start the explorer build
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TOP: ${{ inputs.top || '10000' }}
+      PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,25 +45,55 @@ jobs:
         id: inputs
         run: scripts/fetch-inputs.sh data >> "$GITHUB_OUTPUT"
       - name: Measure
-        env:
-          TOP: ${{ inputs.top || '10000' }}
         run: |
           day=$(date -u +%F)
           echo "day=$day" >> "$GITHUB_ENV"
           target/release/blastmap measure --list data/tranco.csv --list-id "${{ steps.inputs.outputs.list_id }}" \
             --top "$TOP" --asn data/ip2asn-combined.tsv.gz --asn-id "${{ steps.inputs.outputs.asn_id }}" \
-            --out "snapshots/$day" --tls --vantage "GitHub Actions, ubuntu-24.04"
-      - name: Summary
+            --also-resolver https://dns.google/resolve \
+            --out "snapshot-$day" --tls --vantage "GitHub Actions, ubuntu-24.04"
+      - name: Compare with the previous release
         run: |
+          prev=$(gh release list --limit 50 --json tagName --jq '[.[] | select(.tagName | startswith("snapshot-"))][0].tagName // ""')
+          echo "prev=$prev" >> "$GITHUB_ENV"
+          if [ -n "$prev" ]; then
+            gh release download "$prev" --pattern "$prev.tar.gz" --dir previous
+            tar -xzf "previous/$prev.tar.gz" -C previous
+            target/release/blastmap diff "previous/$prev" "snapshot-$day" --limit 40 > diff.txt
+          else
+            echo "First published snapshot; nothing to compare with." > diff.txt
+          fi
+      - name: Notes
+        run: |
+          s="snapshot-$day"
           {
+            echo "Weekly blastmap snapshot: the top $TOP sites of $(jq -r .list $s/manifest.json), measured $(jq -r .finished_at $s/manifest.json) from $(jq -r .vantage $s/manifest.json)."
+            echo
+            echo "Format: [docs/DATA.md](https://github.com/onerkoray/blastmap/blob/main/docs/DATA.md) · Method: [docs/METHODOLOGY.md](https://github.com/onerkoray/blastmap/blob/main/docs/METHODOLOGY.md) · Licence: CC BY 4.0"
+            echo
             echo '```'
-            cat "snapshots/$day/manifest.json"
-            for s in dns cdn hosting ca; do target/release/blastmap concentration "snapshots/$day" --service $s --limit 10; done
-            for p in amazon cloudflare akamai google fastly microsoft; do target/release/blastmap radius "snapshots/$day" $p | head -1; done
+            for p in amazon cloudflare akamai google fastly microsoft; do target/release/blastmap radius "$s" $p | head -1; done
+            echo
+            for sv in dns cdn hosting ca; do target/release/blastmap concentration "$s" --service $sv --limit 5; echo; done
+            echo "Change since ${prev:-(none)}:"
+            cat diff.txt
             echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          } > notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+          tar -czf "$s.tar.gz" "$s"
+          sha256sum "$s.tar.gz" > "$s.tar.gz.sha256"
       - uses: actions/upload-artifact@v7
         with:
           name: snapshot-${{ env.day }}
-          path: snapshots/
+          path: |
+            snapshot-${{ env.day }}.tar.gz
+            snapshot-${{ env.day }}.tar.gz.sha256
+            notes.md
           retention-days: 90
+      - name: Publish
+        if: env.PUBLISH == 'true'
+        run: |
+          s="snapshot-$day"
+          gh release create "$s" "$s.tar.gz" "$s.tar.gz.sha256" --target "$GITHUB_SHA" \
+            --title "Snapshot $day (top $TOP)" --notes-file notes.md
+          gh workflow run pages.yml --ref main

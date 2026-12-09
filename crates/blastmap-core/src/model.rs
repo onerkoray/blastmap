@@ -112,10 +112,11 @@ pub struct Raw {
     /// exists, otherwise the apex).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub web_name: Option<String>,
-    /// CNAME targets followed from `web_name`, in order.
+    /// CNAME targets followed from `web_name`: the first resolver's chain in
+    /// order, then any target only another resolver returned.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cname: Vec<String>,
-    /// Addresses `web_name` finally resolved to.
+    /// Addresses `web_name` finally resolved to, through any resolver.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub addrs: Vec<IpAddr>,
     /// Origin AS of each address, same order as `addrs`; `None` where the
