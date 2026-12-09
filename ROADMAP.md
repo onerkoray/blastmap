@@ -1,0 +1,29 @@
+# Roadmap
+
+## v0.1 — foundations (this release)
+
+- [x] Snapshot model with raw records, attribution and manifest
+- [x] Reviewed, validated provider catalogue (40 organisations)
+- [x] Collector: DNS over HTTPS, iptoasn lookup, TLS issuer
+- [x] Blast radius with transitive provider failures; single points of failure per site; concentration (HHI)
+- [x] Re-attribution of old snapshots with a newer catalogue
+- [x] First development run: top 1,000, one vantage point
+
+## v0.2 — first public dataset
+
+- [ ] Weekly scheduled measurement (top 10,000, with TLS) published as releases with a DOI
+- [ ] Ownership inference from certificate SANs and SOA records (fewer false "third parties")
+- [ ] Validation against Kashaf et al. (IMC 2020) and Internet Society Pulse ([METHODOLOGY.md §7](docs/METHODOLOGY.md#7-validation-plan))
+- [ ] CA infrastructure: OCSP and CRL hosts and their DNS
+
+## v0.3 — the series and the explorer
+
+- [ ] Columnar storage of all snapshots; "as of" queries and week-over-week change
+- [ ] Browser explorer at blastmap.korayoner.dev: pick a provider, see its blast radius; enter a domain, see its dependency tree
+- [ ] Country views from multiple vantage points (RIPE Atlas)
+
+## Later
+
+- [ ] Top 100,000 and per-country lists
+- [ ] Third-party scripts and APIs loaded by pages
+- [ ] A short paper describing the dataset

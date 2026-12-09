@@ -1,0 +1,28 @@
+[package]
+name = "blastmap-collect"
+description = "Network measurement for blastmap: DNS over HTTPS, IP-to-AS lookup and TLS issuer collection"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+blastmap-core.workspace = true
+anyhow.workspace = true
+flate2.workspace = true
+futures.workspace = true
+reqwest.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+x509-parser.workspace = true
+
+[dev-dependencies]
+rcgen = "0.14.12"

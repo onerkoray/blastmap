@@ -1,0 +1,46 @@
+cff-version: 1.2.0
+message: "If you use blastmap or its snapshots, please cite it as below."
+title: "blastmap: an open, versioned map of the web's DNS, CDN, hosting and certificate dependencies"
+type: software
+authors:
+  - family-names: "Öner"
+    given-names: "Koray"
+repository-code: "https://github.com/onerkoray/blastmap"
+license: Apache-2.0
+version: 0.1.0
+keywords:
+  - internet measurement
+  - DNS
+  - CDN
+  - resilience
+  - third-party dependencies
+  - centralization
+references:
+  - type: conference-paper
+    title: "Analyzing Third Party Service Dependencies in Modern Web Services: Have We Learned from the Mirai-Dyn Incident?"
+    authors:
+      - family-names: Kashaf
+        given-names: Aqsa
+      - family-names: Sekar
+        given-names: Vyas
+      - family-names: Agarwal
+        given-names: Yuvraj
+    conference:
+      name: "ACM Internet Measurement Conference (IMC)"
+    year: 2020
+  - type: conference-paper
+    title: "Tranco: A Research-Oriented Top Sites Ranking Hardened Against Manipulation"
+    authors:
+      - family-names: Le Pochat
+        given-names: Victor
+      - family-names: Van Goethem
+        given-names: Tom
+      - family-names: Tajalizadehkhoob
+        given-names: Samaneh
+      - family-names: Korczyński
+        given-names: Maciej
+      - family-names: Joosen
+        given-names: Wouter
+    conference:
+      name: "Network and Distributed System Security Symposium (NDSS)"
+    year: 2019

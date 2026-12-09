@@ -1,0 +1,2 @@
+# Domains whose owners asked not to be measured. One registrable domain per
+# line; text after '#' is ignored. See docs/ETHICS.md §4.

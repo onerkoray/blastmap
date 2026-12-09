@@ -1,0 +1,377 @@
+# blastmap provider catalogue
+#
+# Each entry is one organisation and the evidence that attributes a site's
+# infrastructure to it. Fields (all optional except id, name, source):
+#
+#   owns        registrable domains the organisation owns; a site under one
+#               of them uses this provider *privately*
+#   zones       zones of the provider's own infrastructure; measured in every
+#               snapshot so that dependencies between providers can be followed
+#   dns         NS host patterns of its authoritative DNS service
+#   cdn_cname   CNAME target patterns of its CDN / edge service
+#   cdn_asn     autonomous systems that mean "behind this CDN or proxy"
+#   hosting_asn autonomous systems that mean "hosted on this network"
+#   ca_org      issuer organisation (O=) of certificates its CA issues
+#
+# Patterns are lower-case host names in which `*` matches any run of
+# characters, dots included. Domains are registrable domains under the ICANN
+# section of the Public Suffix List. A pattern, an AS number, an issuer and an
+# owned domain may each appear in only one entry; the test suite enforces it.
+#
+# `source` is where the entry can be checked. Changes to this file change
+# attribution, so every snapshot records the catalogue's fingerprint.
+# See docs/CATALOGUE.md for how to propose an entry.
+
+# ---------------------------------------------------------------- platforms
+
+[[provider]]
+id = "cloudflare"
+name = "Cloudflare"
+source = "https://www.peeringdb.com/asn/13335"
+owns = ["cloudflare.com", "cloudflare.net", "cloudflare-dns.com", "workers.dev", "pages.dev"]
+zones = ["cloudflare.com", "cloudflare.net"]
+dns = ["*.ns.cloudflare.com"]
+cdn_cname = ["*.cdn.cloudflare.net"]
+cdn_asn = [13335, 209242]
+ca_org = ["Cloudflare, Inc."]
+
+[[provider]]
+id = "amazon"
+name = "Amazon Web Services"
+source = "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/route-53-concepts.html"
+owns = ["amazon.com", "amazonaws.com", "cloudfront.net", "amazontrust.com", "a2z.com", "media-amazon.com", "primevideo.com", "twitch.tv"]
+zones = ["cloudfront.net", "amazonaws.com", "amazontrust.com"]
+dns = ["ns-*.awsdns-*"]
+cdn_cname = ["*.cloudfront.net"]
+hosting_asn = [16509, 14618]
+ca_org = ["Amazon"]
+
+[[provider]]
+id = "google"
+name = "Google"
+source = "https://cloud.google.com/dns/docs/overview"
+owns = ["google.com", "youtube.com", "gstatic.com", "googleapis.com", "googleusercontent.com", "googlevideo.com", "ggpht.com", "doubleclick.net", "blogger.com", "android.com", "gmail.com", "googledomains.com", "googlehosted.com", "pki.goog"]
+zones = ["google.com", "googledomains.com", "pki.goog"]
+dns = ["ns-cloud-*.googledomains.com", "ns*.google.com"]
+cdn_cname = ["*.googlehosted.com"]
+hosting_asn = [15169, 396982]
+ca_org = ["Google Trust Services", "Google Trust Services LLC"]
+
+[[provider]]
+id = "microsoft"
+name = "Microsoft (Azure)"
+source = "https://learn.microsoft.com/azure/dns/dns-delegate-domain-azure-dns"
+owns = ["microsoft.com", "live.com", "office.com", "bing.com", "msn.com", "linkedin.com", "azure.com", "windows.net", "azureedge.net", "azurefd.net", "azure-dns.com", "azure-dns.net", "azure-dns.org", "azure-dns.info", "skype.com", "xbox.com", "outlook.com", "microsoftonline.com", "sharepoint.com", "t-msedge.net"]
+zones = ["azure-dns.com", "azureedge.net", "azurefd.net"]
+dns = ["ns*-*.azure-dns.com", "ns*-*.azure-dns.net", "ns*-*.azure-dns.org", "ns*-*.azure-dns.info"]
+cdn_cname = ["*.azureedge.net", "*.azurefd.net", "*.t-msedge.net"]
+hosting_asn = [8075]
+ca_org = ["Microsoft Corporation"]
+
+[[provider]]
+id = "akamai"
+name = "Akamai"
+source = "https://www.peeringdb.com/asn/20940"
+owns = ["akamai.com", "akamaiedge.net", "akamai.net", "edgekey.net", "edgesuite.net", "akamaized.net", "akamaihd.net", "akam.net", "linode.com"]
+zones = ["akamaiedge.net", "edgekey.net", "akam.net"]
+dns = ["*.akam.net"]
+cdn_cname = ["*.akamaiedge.net", "*.edgekey.net", "*.edgesuite.net", "*.akamai.net", "*.akamaized.net", "*.akamaihd.net"]
+cdn_asn = [20940, 16625]
+hosting_asn = [63949]
+
+[[provider]]
+id = "fastly"
+name = "Fastly"
+source = "https://www.peeringdb.com/asn/54113"
+owns = ["fastly.com", "fastly.net", "fastlylb.net"]
+zones = ["fastly.net", "fastlylb.net"]
+cdn_cname = ["*.fastly.net", "*.fastlylb.net"]
+cdn_asn = [54113]
+ca_org = ["Certainly"]
+
+[[provider]]
+id = "meta"
+name = "Meta"
+source = "https://www.peeringdb.com/asn/32934"
+owns = ["facebook.com", "facebook.net", "fbcdn.net", "instagram.com", "cdninstagram.com", "whatsapp.com", "whatsapp.net"]
+zones = ["facebook.com"]
+dns = ["*.ns.facebook.com"]
+hosting_asn = [32934]
+
+[[provider]]
+id = "x"
+name = "X (Twitter)"
+source = "https://www.peeringdb.com/asn/13414"
+owns = ["x.com", "twitter.com", "twtrdns.net", "twimg.com", "t.co"]
+zones = ["twtrdns.net"]
+dns = ["*.twtrdns.net"]
+hosting_asn = [13414]
+
+[[provider]]
+id = "apple"
+name = "Apple"
+source = "https://www.peeringdb.com/asn/714"
+owns = ["apple.com", "icloud.com", "mzstatic.com", "cdn-apple.com"]
+hosting_asn = [714]
+ca_org = ["Apple Inc."]
+
+[[provider]]
+id = "oracle"
+name = "Oracle (Dyn)"
+source = "https://www.peeringdb.com/asn/31898"
+owns = ["oracle.com", "dynect.net"]
+zones = ["dynect.net"]
+dns = ["*.dynect.net"]
+hosting_asn = [31898]
+
+[[provider]]
+id = "alibaba"
+name = "Alibaba Cloud"
+source = "https://www.alibabacloud.com/help/en/dns/"
+owns = ["alibaba.com", "aliyun.com", "alidns.com", "hichina.com", "alicdn.com"]
+zones = ["alidns.com"]
+dns = ["*.alidns.com", "*.hichina.com"]
+hosting_asn = [45102, 37963]
+
+[[provider]]
+id = "tencent"
+name = "Tencent Cloud (DNSPod)"
+source = "https://www.tencentcloud.com/document/product/302"
+owns = ["tencent.com", "qq.com", "dnspod.net"]
+zones = ["dnspod.net"]
+dns = ["*.dnspod.net"]
+hosting_asn = [132203, 45090]
+
+# ------------------------------------------------------------ DNS providers
+
+[[provider]]
+id = "ns1"
+name = "NS1 (IBM)"
+source = "https://ns1.com/"
+owns = ["nsone.net", "ns1.com"]
+zones = ["nsone.net"]
+dns = ["*.nsone.net"]
+
+[[provider]]
+id = "ultradns"
+name = "UltraDNS (DigiCert)"
+source = "https://www.digicert.com/dns"
+owns = ["ultradns.net", "ultradns.com", "ultradns.org", "ultradns.biz", "ultradns.info"]
+zones = ["ultradns.net"]
+dns = ["*.ultradns.net", "*.ultradns.com", "*.ultradns.org", "*.ultradns.biz", "*.ultradns.info"]
+
+[[provider]]
+id = "godaddy"
+name = "GoDaddy"
+source = "https://www.godaddy.com/help/find-my-nameservers-664"
+owns = ["godaddy.com", "domaincontrol.com"]
+zones = ["domaincontrol.com"]
+dns = ["*.domaincontrol.com"]
+ca_org = ["GoDaddy.com, Inc.", "Starfield Technologies, Inc."]
+
+[[provider]]
+id = "dnsmadeeasy"
+name = "DNS Made Easy (DigiCert)"
+source = "https://dnsmadeeasy.com/"
+owns = ["dnsmadeeasy.com"]
+zones = ["dnsmadeeasy.com"]
+dns = ["*.dnsmadeeasy.com"]
+
+[[provider]]
+id = "namecheap"
+name = "Namecheap"
+source = "https://www.namecheap.com/support/knowledgebase/article.aspx/9837/46/how-to-change-dns-for-a-domain/"
+owns = ["namecheap.com", "registrar-servers.com"]
+zones = ["registrar-servers.com"]
+dns = ["*.registrar-servers.com"]
+
+[[provider]]
+id = "cloudns"
+name = "ClouDNS"
+source = "https://www.cloudns.net/"
+owns = ["cloudns.net"]
+zones = ["cloudns.net"]
+dns = ["*.cloudns.net"]
+
+# ------------------------------------------------------- hosting and edge
+
+[[provider]]
+id = "hetzner"
+name = "Hetzner"
+source = "https://www.peeringdb.com/asn/24940"
+owns = ["hetzner.com", "hetzner.de"]
+zones = ["hetzner.com"]
+dns = ["*.ns.hetzner.com", "*.ns.hetzner.de"]
+hosting_asn = [24940]
+
+[[provider]]
+id = "ovh"
+name = "OVHcloud"
+source = "https://www.peeringdb.com/asn/16276"
+owns = ["ovh.com", "ovh.net", "ovhcloud.com"]
+zones = ["ovh.net"]
+dns = ["*.ovh.net"]
+hosting_asn = [16276]
+
+[[provider]]
+id = "digitalocean"
+name = "DigitalOcean"
+source = "https://www.peeringdb.com/asn/14061"
+owns = ["digitalocean.com"]
+zones = ["digitalocean.com"]
+dns = ["ns*.digitalocean.com"]
+hosting_asn = [14061]
+
+[[provider]]
+id = "vercel"
+name = "Vercel"
+source = "https://vercel.com/docs/domains/managing-dns-records"
+owns = ["vercel.com", "vercel-dns.com"]
+zones = ["vercel-dns.com"]
+dns = ["ns*.vercel-dns.com"]
+cdn_cname = ["cname.vercel-dns.com"]
+
+[[provider]]
+id = "netlify"
+name = "Netlify"
+source = "https://docs.netlify.com/domains-https/custom-domains/configure-external-dns/"
+owns = ["netlify.com", "netlify.app"]
+zones = ["netlify.com"]
+cdn_cname = ["*.netlify.app", "*.netlify.com"]
+
+[[provider]]
+id = "github"
+name = "GitHub Pages"
+source = "https://docs.github.com/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site"
+owns = ["github.com", "github.io", "githubusercontent.com"]
+zones = ["github.io"]
+cdn_cname = ["*.github.io"]
+hosting_asn = [36459]
+
+[[provider]]
+id = "shopify"
+name = "Shopify"
+source = "https://help.shopify.com/manual/domains/add-a-domain/connecting-domains/connect-domain-manual"
+owns = ["shopify.com", "myshopify.com"]
+zones = ["myshopify.com"]
+cdn_cname = ["shops.myshopify.com"]
+
+[[provider]]
+id = "automattic"
+name = "Automattic (WordPress.com)"
+source = "https://www.peeringdb.com/asn/2635"
+owns = ["wordpress.com", "automattic.com", "wp.com"]
+zones = ["wordpress.com"]
+dns = ["ns*.wordpress.com"]
+hosting_asn = [2635]
+
+[[provider]]
+id = "wix"
+name = "Wix"
+source = "https://www.peeringdb.com/asn/58182"
+owns = ["wix.com", "wixdns.net", "wixsite.com"]
+zones = ["wixdns.net"]
+dns = ["*.wixdns.net"]
+hosting_asn = [58182]
+
+[[provider]]
+id = "squarespace"
+name = "Squarespace"
+source = "https://www.peeringdb.com/asn/53831"
+owns = ["squarespace.com"]
+hosting_asn = [53831]
+
+[[provider]]
+id = "imperva"
+name = "Imperva"
+source = "https://www.peeringdb.com/asn/19551"
+owns = ["imperva.com", "incapdns.net"]
+zones = ["incapdns.net"]
+cdn_cname = ["*.incapdns.net"]
+cdn_asn = [19551]
+
+[[provider]]
+id = "cdn77"
+name = "CDN77"
+source = "https://www.peeringdb.com/asn/60068"
+owns = ["cdn77.com", "cdn77.org"]
+zones = ["cdn77.org"]
+cdn_cname = ["*.cdn77.org"]
+cdn_asn = [60068]
+
+[[provider]]
+id = "bunny"
+name = "bunny.net"
+source = "https://docs.bunny.net/docs/cdn-how-to-set-up-a-custom-hostname"
+owns = ["bunny.net", "b-cdn.net"]
+zones = ["b-cdn.net"]
+cdn_cname = ["*.b-cdn.net"]
+
+# -------------------------------------------------- certificate authorities
+
+[[provider]]
+id = "lets-encrypt"
+name = "Let's Encrypt (ISRG)"
+source = "https://letsencrypt.org/certificates/"
+owns = ["letsencrypt.org", "lencr.org"]
+zones = ["letsencrypt.org", "lencr.org"]
+ca_org = ["Let's Encrypt"]
+
+[[provider]]
+id = "digicert"
+name = "DigiCert"
+source = "https://www.digicert.com/kb/digicert-root-certificates.htm"
+owns = ["digicert.com"]
+zones = ["digicert.com"]
+ca_org = ["DigiCert Inc", "DigiCert, Inc."]
+
+[[provider]]
+id = "sectigo"
+name = "Sectigo"
+source = "https://www.sectigo.com/knowledge-base/detail/Sectigo-Intermediate-Certificates/kA01N000000rfBO"
+owns = ["sectigo.com"]
+zones = ["sectigo.com"]
+ca_org = ["Sectigo Limited", "COMODO CA Limited"]
+
+[[provider]]
+id = "zerossl"
+name = "ZeroSSL"
+source = "https://zerossl.com/"
+owns = ["zerossl.com"]
+ca_org = ["ZeroSSL"]
+
+[[provider]]
+id = "globalsign"
+name = "GlobalSign"
+source = "https://support.globalsign.com/ca-certificates/root-certificates/globalsign-root-certificates"
+owns = ["globalsign.com"]
+zones = ["globalsign.com"]
+ca_org = ["GlobalSign nv-sa"]
+
+[[provider]]
+id = "entrust"
+name = "Entrust"
+source = "https://www.entrust.com/resources/certificate-solutions/tools/root-certificate-downloads"
+owns = ["entrust.net", "entrust.com"]
+ca_org = ["Entrust, Inc."]
+
+[[provider]]
+id = "ssl-com"
+name = "SSL.com"
+source = "https://www.ssl.com/repository/"
+owns = ["ssl.com"]
+ca_org = ["SSL Corporation"]
+
+[[provider]]
+id = "trustasia"
+name = "TrustAsia"
+source = "https://www.trustasia.com/"
+owns = ["trustasia.com"]
+ca_org = ["TrustAsia Technologies, Inc."]
+
+[[provider]]
+id = "actalis"
+name = "Actalis"
+source = "https://www.actalis.com/"
+owns = ["actalis.it"]
+ca_org = ["Actalis S.p.A."]

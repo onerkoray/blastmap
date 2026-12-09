@@ -1,0 +1,29 @@
+[package]
+name = "blastmap"
+description = "Measure which DNS, CDN, hosting and certificate providers the web depends on, and what fails when one of them does"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+readme = "../../README.md"
+
+[[bin]]
+name = "blastmap"
+path = "src/main.rs"
+
+[dependencies]
+blastmap-core.workspace = true
+blastmap-collect.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

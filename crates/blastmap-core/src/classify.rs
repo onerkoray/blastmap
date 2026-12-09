@@ -1,0 +1,186 @@
+//! Attribution: from raw records to "this subject uses that provider for
+//! that service". Pure and deterministic, so any snapshot can be
+//! re-attributed with a newer catalogue without measuring again.
+
+use std::collections::BTreeMap;
+
+use crate::catalog::{AsnRole, Catalog, Provider};
+use crate::host::{normalise, registrable};
+use crate::model::{Party, Raw, Service, Subject, Use};
+
+/// Attributes the raw records of one subject.
+///
+/// Rules, in order (see `docs/METHODOLOGY.md`):
+///
+/// * **DNS** — each NS host is matched against catalogue patterns. An
+///   unmatched NS host inside the subject's own registrable domain is
+///   self-operated (`self:<domain>`); any other unmatched host is attributed
+///   to its zone (`zone:<registrable domain>`), a third party.
+/// * **CDN** — a CNAME target matching a catalogue pattern, or an address in
+///   an autonomous system the catalogue marks as a CDN or proxy.
+/// * **Hosting** — only when no CDN was found: the autonomous system of each
+///   address; systems the catalogue does not know are `as:<number>`, party
+///   unknown.
+/// * **CA** — the issuer organisation of the leaf certificate.
+///
+/// A provider that owns the subject's domain (or is the subject) is
+/// [`Party::Private`]; any other is [`Party::Third`].
+pub fn classify(subject: &Subject, raw: &Raw, catalog: &Catalog) -> BTreeMap<Service, Vec<Use>> {
+    let owner: Option<&Provider> = match subject {
+        Subject::Site { domain } => catalog.owner_of(domain),
+        Subject::Provider { id, .. } => catalog.get(id),
+    };
+    let own_zone = registrable(subject.domain());
+    let party = |p: &Provider| {
+        if owner.is_some_and(|o| o.id == p.id) { Party::Private } else { Party::Third }
+    };
+    let mut out: BTreeMap<Service, Vec<Use>> = BTreeMap::new();
+
+    for host in &raw.ns {
+        let host = normalise(host);
+        let (provider, who) = if let Some(p) = catalog.dns_provider(&host) {
+            (p.id.clone(), party(p))
+        } else if let Some(p) = catalog.owner_of(&host) {
+            (p.id.clone(), party(p))
+        } else {
+            match registrable(&host) {
+                Some(z) if Some(&z) == own_zone.as_ref() => (format!("self:{z}"), Party::Private),
+                Some(z) => (format!("zone:{z}"), Party::Third),
+                None => continue,
+            }
+        };
+        add(&mut out, Service::Dns, provider, who, host);
+    }
+
+    for target in &raw.cname {
+        if let Some(p) = catalog.cdn_provider(target) {
+            add(&mut out, Service::Cdn, p.id.clone(), party(p), normalise(target));
+        }
+    }
+    for asn in raw.asns.iter().flatten() {
+        if let Some((p, AsnRole::Cdn)) = catalog.asn(*asn) {
+            add(&mut out, Service::Cdn, p.id.clone(), party(p), format!("AS{asn}"));
+        }
+    }
+    if !out.contains_key(&Service::Cdn) {
+        for asn in raw.asns.iter().flatten() {
+            match catalog.asn(*asn) {
+                Some((p, AsnRole::Hosting)) => {
+                    add(&mut out, Service::Hosting, p.id.clone(), party(p), format!("AS{asn}"))
+                }
+                Some((_, AsnRole::Cdn)) => {}
+                None => add(&mut out, Service::Hosting, format!("as:{asn}"), Party::Unknown, format!("AS{asn}")),
+            }
+        }
+    }
+
+    if let Some(org) = raw.issuer_org.as_deref().map(str::trim).filter(|o| !o.is_empty()) {
+        match catalog.ca_provider(org) {
+            Some(p) => add(&mut out, Service::Ca, p.id.clone(), party(p), org.to_owned()),
+            None => add(&mut out, Service::Ca, format!("ca:{org}"), Party::Third, org.to_owned()),
+        }
+    }
+    out
+}
+
+fn add(out: &mut BTreeMap<Service, Vec<Use>>, service: Service, provider: String, party: Party, evidence: String) {
+    let uses = out.entry(service).or_default();
+    match uses.iter_mut().find(|u| u.provider == provider) {
+        Some(u) => {
+            if !u.evidence.contains(&evidence) {
+                u.evidence.push(evidence);
+            }
+        }
+        None => uses.push(Use { provider, party, evidence: vec![evidence] }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{Dependence, dependence};
+
+    fn site(d: &str) -> Subject {
+        Subject::Site { domain: d.into() }
+    }
+
+    fn ids(uses: &BTreeMap<Service, Vec<Use>>, s: Service) -> Vec<(String, Party)> {
+        uses.get(&s).map(|v| v.iter().map(|u| (u.provider.clone(), u.party)).collect()).unwrap_or_default()
+    }
+
+    #[test]
+    fn cloudflare_proxied_site() {
+        let c = Catalog::builtin();
+        let raw = Raw {
+            ns: vec!["kate.ns.cloudflare.com.".into(), "bob.ns.cloudflare.com".into()],
+            addrs: vec!["104.16.1.1".parse().unwrap()],
+            asns: vec![Some(13335)],
+            issuer_org: Some("Google Trust Services".into()),
+            ..Raw::default()
+        };
+        let u = classify(&site("example.org"), &raw, &c);
+        assert_eq!(ids(&u, Service::Dns), [("cloudflare".to_string(), Party::Third)]);
+        assert_eq!(u[&Service::Dns][0].evidence.len(), 2);
+        assert_eq!(ids(&u, Service::Cdn), [("cloudflare".to_string(), Party::Third)]);
+        assert!(!u.contains_key(&Service::Hosting), "a CDN hides the origin's network");
+        assert_eq!(ids(&u, Service::Ca), [("google".to_string(), Party::Third)]);
+        assert_eq!(dependence(&u[&Service::Dns]), Dependence::Critical);
+    }
+
+    #[test]
+    fn redundant_dns_and_cloudfront() {
+        let c = Catalog::builtin();
+        let raw = Raw {
+            ns: vec!["ns-1.awsdns-01.org".into(), "dns1.p01.nsone.net".into()],
+            web_name: Some("www.shop.example".into()),
+            cname: vec!["d111.cloudfront.net".into()],
+            addrs: vec!["18.0.0.1".parse().unwrap()],
+            asns: vec![Some(16509)],
+            ..Raw::default()
+        };
+        let u = classify(&site("shop.example"), &raw, &c);
+        assert_eq!(ids(&u, Service::Dns).len(), 2);
+        assert_eq!(dependence(&u[&Service::Dns]), Dependence::Redundant);
+        assert_eq!(ids(&u, Service::Cdn), [("amazon".to_string(), Party::Third)]);
+        assert!(!u.contains_key(&Service::Hosting));
+    }
+
+    #[test]
+    fn self_operated_and_owned() {
+        let c = Catalog::builtin();
+        // Wikipedia-style: its own name servers and its own network.
+        let raw = Raw { ns: vec!["ns0.wikimedia.org".into()], asns: vec![Some(14907)], ..Raw::default() };
+        let u = classify(&site("wikimedia.org"), &raw, &c);
+        assert_eq!(ids(&u, Service::Dns), [("self:wikimedia.org".to_string(), Party::Private)]);
+        assert_eq!(ids(&u, Service::Hosting), [("as:14907".to_string(), Party::Unknown)]);
+        // YouTube on Google's DNS is Google's own infrastructure.
+        let raw = Raw { ns: vec!["ns1.google.com".into()], asns: vec![Some(15169)], ..Raw::default() };
+        let u = classify(&site("youtube.com"), &raw, &c);
+        assert_eq!(ids(&u, Service::Dns), [("google".to_string(), Party::Private)]);
+        assert_eq!(ids(&u, Service::Hosting), [("google".to_string(), Party::Private)]);
+        assert_eq!(dependence(&u[&Service::Dns]), Dependence::Private);
+    }
+
+    #[test]
+    fn unlisted_third_parties_keep_their_zone() {
+        let c = Catalog::builtin();
+        let raw = Raw {
+            ns: vec!["ns1.example-dns.net".into(), "ns2.example-dns.net".into()],
+            issuer_org: Some("Example Trust Ltd".into()),
+            ..Raw::default()
+        };
+        let u = classify(&site("customer.com"), &raw, &c);
+        assert_eq!(ids(&u, Service::Dns), [("zone:example-dns.net".to_string(), Party::Third)]);
+        assert_eq!(dependence(&u[&Service::Dns]), Dependence::Critical);
+        assert_eq!(ids(&u, Service::Ca), [("ca:Example Trust Ltd".to_string(), Party::Third)]);
+    }
+
+    #[test]
+    fn provider_zone_uses_its_own_dns_privately() {
+        let c = Catalog::builtin();
+        let raw = Raw { ns: vec!["ns-5.awsdns-05.com".into()], ..Raw::default() };
+        let subject = Subject::Provider { id: "amazon".into(), zone: "cloudfront.net".into() };
+        let u = classify(&subject, &raw, &c);
+        assert_eq!(ids(&u, Service::Dns), [("amazon".to_string(), Party::Private)]);
+    }
+}

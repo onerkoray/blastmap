@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  checks:
+    name: fmt · clippy · test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo +stable fmt --all -- --check
+      - run: cargo +stable clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo +stable test --locked --workspace
+
+  msrv:
+    name: MSRV 1.89
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.89 --profile minimal
+      - run: cargo +1.89 check --locked --workspace
+
+  core-wasm:
+    name: blastmap-core builds for WebAssembly
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+      - run: cargo +stable build --locked -p blastmap-core --target wasm32-unknown-unknown
+
+  smoke:
+    name: Live measurement of 25 sites
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo +stable build --locked --release -p blastmap
+      - name: Inputs
+        id: inputs
+        run: scripts/fetch-inputs.sh data >> "$GITHUB_OUTPUT"
+      - name: Measure
+        run: |
+          target/release/blastmap measure --list data/tranco.csv --list-id "${{ steps.inputs.outputs.list_id }}" \
+            --top 25 --asn data/ip2asn-combined.tsv.gz --asn-id "${{ steps.inputs.outputs.asn_id }}" \
+            --out smoke --tls --vantage "GitHub Actions, ubuntu-latest (CI smoke test)"
+          target/release/blastmap concentration smoke --service dns
+          target/release/blastmap concentration smoke --service ca
+          test "$(jq .sites smoke/manifest.json)" = 25

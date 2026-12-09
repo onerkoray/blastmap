@@ -1,0 +1,57 @@
+name: Measure
+
+# Weekly snapshot. Until the first dataset release the snapshot is kept as a
+# workflow artifact; publishing (release + DOI) is added in v0.2.
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      top:
+        description: "How many sites of the Tranco list"
+        default: "10000"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: measure
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo +stable build --locked --release -p blastmap
+      - name: Inputs
+        id: inputs
+        run: scripts/fetch-inputs.sh data >> "$GITHUB_OUTPUT"
+      - name: Measure
+        env:
+          TOP: ${{ inputs.top || '10000' }}
+        run: |
+          day=$(date -u +%F)
+          echo "day=$day" >> "$GITHUB_ENV"
+          target/release/blastmap measure --list data/tranco.csv --list-id "${{ steps.inputs.outputs.list_id }}" \
+            --top "$TOP" --asn data/ip2asn-combined.tsv.gz --asn-id "${{ steps.inputs.outputs.asn_id }}" \
+            --out "snapshots/$day" --tls --vantage "GitHub Actions, ubuntu-24.04"
+      - name: Summary
+        run: |
+          {
+            echo '```'
+            cat "snapshots/$day/manifest.json"
+            for s in dns cdn hosting ca; do target/release/blastmap concentration "snapshots/$day" --service $s --limit 10; done
+            for p in amazon cloudflare akamai google fastly microsoft; do target/release/blastmap radius "snapshots/$day" $p | head -1; done
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: snapshot-${{ env.day }}
+          path: snapshots/
+          retention-days: 90

@@ -1,0 +1,302 @@
+//! # blastmap-collect
+//!
+//! Measures subjects over the network and writes snapshots:
+//!
+//! * NS records of the zone, and the CNAME chain and addresses of the web
+//!   front, over DNS-over-HTTPS ([`doh`]);
+//! * the origin AS of each address from a local iptoasn table ([`asn`]);
+//! * optionally, the issuer of the TLS certificate ([`tls`]).
+//!
+//! Attribution is done by `blastmap-core`; this crate only collects.
+
+pub mod asn;
+pub mod doh;
+pub mod tls;
+
+use std::io::{BufRead, Write};
+use std::net::IpAddr;
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
+use anyhow::{Context, Result, bail};
+use blastmap_core::{Catalog, Manifest, Observation, Raw, Subject, classify, host};
+use futures::StreamExt;
+
+use crate::asn::AsnTable;
+use crate::doh::{Doh, RType};
+
+/// The User-Agent every request carries, so operators can identify the
+/// measurement and find how to opt out.
+pub fn user_agent() -> String {
+    format!("blastmap/{} (+https://github.com/onerkoray/blastmap/blob/main/docs/ETHICS.md)", env!("CARGO_PKG_VERSION"))
+}
+
+/// One entry of the input list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Target {
+    pub rank: u32,
+    pub domain: String,
+}
+
+/// Reads a Tranco-style `rank,domain` CSV, keeping the first `top` rows and
+/// dropping domains on the opt-out list.
+pub fn read_list(reader: impl BufRead, top: u32, opt_out: &[String]) -> Result<Vec<Target>> {
+    let mut out = Vec::new();
+    for (n, line) in reader.lines().enumerate() {
+        let line = line?;
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let Some((rank, domain)) = line.split_once(',') else {
+            bail!("line {}: expected rank,domain", n + 1);
+        };
+        let Ok(rank) = rank.trim().parse::<u32>() else {
+            if n == 0 {
+                continue; // header
+            }
+            bail!("line {}: rank is not a number", n + 1);
+        };
+        if rank > top {
+            break;
+        }
+        let domain = host::normalise(domain);
+        if opt_out.contains(&domain) {
+            continue;
+        }
+        out.push(Target { rank, domain });
+    }
+    Ok(out)
+}
+
+/// Reads the opt-out list: one registrable domain per line, `#` comments.
+pub fn read_opt_out(text: &str) -> Vec<String> {
+    text.lines()
+        .map(|l| l.split('#').next().unwrap_or("").trim())
+        .filter(|l| !l.is_empty())
+        .map(host::normalise)
+        .collect()
+}
+
+/// Shared state of a measurement run.
+pub struct Collector {
+    pub doh: Doh,
+    pub asn: AsnTable,
+    pub catalog: Catalog,
+    pub tls: Option<tokio_rustls::TlsConnector>,
+    pub tls_timeout: Duration,
+}
+
+impl Collector {
+    /// Measures one subject and attributes it.
+    pub async fn observe(&self, subject: Subject, rank: Option<u32>) -> Observation {
+        let domain = subject.domain().to_owned();
+        let mut raw = Raw::default();
+        let mut errors = Vec::new();
+
+        match self.doh.query(&domain, RType::Ns).await {
+            Ok(r) => raw.ns = r.data_of(RType::Ns).map(str::to_owned).collect(),
+            Err(e) => errors.push(format!("ns: {e:#}")),
+        }
+        raw.ns.sort();
+        raw.ns.dedup();
+
+        // The web front: www.<domain> when it resolves, else the apex.
+        for name in [format!("www.{domain}"), domain.clone()] {
+            match self.doh.query(&name, RType::A).await {
+                Ok(r) if r.status == 0 && r.data_of(RType::A).next().is_some() => {
+                    raw.cname = r.data_of(RType::Cname).map(str::to_owned).collect();
+                    raw.addrs = r.data_of(RType::A).filter_map(|a| a.parse::<IpAddr>().ok()).collect();
+                    raw.web_name = Some(name);
+                    break;
+                }
+                Ok(_) => {}
+                Err(e) => errors.push(format!("a {name}: {e:#}")),
+            }
+        }
+        if raw.web_name.is_none() {
+            // IPv6-only fronts exist; look before giving up.
+            match self.doh.query(&domain, RType::Aaaa).await {
+                Ok(r) if r.status == 0 => {
+                    raw.cname = r.data_of(RType::Cname).map(str::to_owned).collect();
+                    raw.addrs = r.data_of(RType::Aaaa).filter_map(|a| a.parse::<IpAddr>().ok()).collect();
+                    if !raw.addrs.is_empty() {
+                        raw.web_name = Some(domain.clone());
+                    }
+                }
+                Ok(_) => {}
+                Err(e) => errors.push(format!("aaaa {domain}: {e:#}")),
+            }
+        }
+        raw.addrs.sort();
+        raw.addrs.dedup();
+        raw.asns = raw.addrs.iter().map(|a| self.asn.lookup(*a)).collect();
+
+        if let (Some(connector), Some(web)) = (&self.tls, raw.web_name.clone()) {
+            match tls::issuer_org(connector, &web, self.tls_timeout).await {
+                Ok(org) => raw.issuer_org = org,
+                Err(e) => errors.push(format!("tls: {e:#}")),
+            }
+        }
+
+        let uses = classify(&subject, &raw, &self.catalog);
+        Observation { subject, rank, raw, uses, errors }
+    }
+}
+
+/// Settings for [`run`].
+pub struct Run {
+    pub list: String,
+    pub top: u32,
+    pub vantage: String,
+    pub asn_table: String,
+    pub concurrency: usize,
+}
+
+/// Measures every target and every catalogued provider zone, writing
+/// `observations.jsonl` and `manifest.json` into `out`.
+pub async fn run(collector: Arc<Collector>, targets: Vec<Target>, settings: Run, out: &Path) -> Result<Manifest> {
+    std::fs::create_dir_all(out).with_context(|| format!("creating {}", out.display()))?;
+    let started_at = now_rfc3339();
+    let path = out.join("observations.jsonl");
+    let mut file =
+        std::io::BufWriter::new(std::fs::File::create(&path).with_context(|| format!("creating {}", path.display()))?);
+
+    let mut subjects: Vec<(Subject, Option<u32>)> =
+        targets.into_iter().map(|t| (Subject::Site { domain: t.domain }, Some(t.rank))).collect();
+    let zones = collector.catalog.zones();
+    let provider_zones = zones.len() as u32;
+    subjects.extend(zones.into_iter().map(|(id, zone)| (Subject::Provider { id, zone }, None)));
+    let total = subjects.len();
+
+    let mut results = futures::stream::iter(subjects)
+        .map(|(s, r)| {
+            let c = collector.clone();
+            async move { c.observe(s, r).await }
+        })
+        .buffer_unordered(settings.concurrency.max(1));
+
+    let mut sites = 0u32;
+    let mut errors = 0u32;
+    let mut done = 0usize;
+    let mut all = Vec::with_capacity(total);
+    while let Some(o) = results.next().await {
+        done += 1;
+        if matches!(o.subject, Subject::Site { .. }) {
+            sites += 1;
+        }
+        if !o.errors.is_empty() {
+            errors += 1;
+        }
+        if done.is_multiple_of(100) || done == total {
+            eprintln!("measured {done}/{total}");
+        }
+        all.push(o);
+    }
+    // Deterministic order: sites by rank, then provider zones by id.
+    all.sort_by(|a, b| {
+        (matches!(a.subject, Subject::Provider { .. }), a.rank, &a.subject).cmp(&(
+            matches!(b.subject, Subject::Provider { .. }),
+            b.rank,
+            &b.subject,
+        ))
+    });
+    for o in &all {
+        serde_json::to_writer(&mut file, o)?;
+        file.write_all(b"\n")?;
+    }
+    file.flush()?;
+
+    let manifest = Manifest {
+        schema_version: blastmap_core::model::SCHEMA_VERSION,
+        tool_version: env!("CARGO_PKG_VERSION").to_owned(),
+        started_at,
+        finished_at: now_rfc3339(),
+        list: settings.list,
+        top: settings.top,
+        resolver: format!("doh:{}", collector.doh.endpoint()),
+        asn_table: settings.asn_table,
+        tls: collector.tls.is_some(),
+        catalog: collector.catalog.fingerprint().to_owned(),
+        vantage: settings.vantage,
+        sites,
+        provider_zones,
+        errors,
+    };
+    std::fs::write(out.join("manifest.json"), serde_json::to_string_pretty(&manifest)? + "\n")?;
+    Ok(manifest)
+}
+
+/// Reads a snapshot directory back.
+pub fn read_snapshot(dir: &Path) -> Result<(Manifest, Vec<Observation>)> {
+    let manifest: Manifest = serde_json::from_str(
+        &std::fs::read_to_string(dir.join("manifest.json"))
+            .with_context(|| format!("reading {}/manifest.json", dir.display()))?,
+    )
+    .context("manifest.json")?;
+    if manifest.schema_version != blastmap_core::model::SCHEMA_VERSION {
+        bail!("snapshot schema {} is not supported by this version", manifest.schema_version);
+    }
+    let text = std::fs::read_to_string(dir.join("observations.jsonl"))
+        .with_context(|| format!("reading {}/observations.jsonl", dir.display()))?;
+    let obs = text
+        .lines()
+        .enumerate()
+        .filter(|(_, l)| !l.trim().is_empty())
+        .map(|(n, l)| serde_json::from_str(l).with_context(|| format!("observations.jsonl line {}", n + 1)))
+        .collect::<Result<Vec<Observation>>>()?;
+    Ok((manifest, obs))
+}
+
+/// Current UTC time as `YYYY-MM-DDTHH:MM:SSZ`, without a date crate.
+pub fn now_rfc3339() -> String {
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    rfc3339(secs)
+}
+
+fn rfc3339(secs: u64) -> String {
+    let days = (secs / 86_400) as i64;
+    let rem = secs % 86_400;
+    // Civil-from-days (Howard Hinnant).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", rem / 3600, rem % 3600 / 60, rem % 60)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_a_tranco_list() {
+        let csv = "1,google.com\n2,Facebook.com.\n3,optout.example\n4,amazon.com\n";
+        let opt = read_opt_out("# owners who asked\noptout.example  # 2026-12-01\n");
+        let t = read_list(csv.as_bytes(), 3, &opt).unwrap();
+        assert_eq!(
+            t,
+            [Target { rank: 1, domain: "google.com".into() }, Target { rank: 2, domain: "facebook.com".into() }]
+        );
+        assert!(read_list("rank,domain\n1,a.com\n".as_bytes(), 10, &[]).unwrap().len() == 1);
+        assert!(read_list("1;a.com\n".as_bytes(), 10, &[]).is_err());
+    }
+
+    #[test]
+    fn formats_utc_times() {
+        assert_eq!(rfc3339(0), "1970-01-01T00:00:00Z");
+        assert_eq!(rfc3339(1_765_282_000), "2025-12-09T12:06:40Z");
+        assert_eq!(rfc3339(951_782_400), "2000-02-29T00:00:00Z");
+    }
+
+    #[test]
+    fn user_agent_points_to_the_ethics_page() {
+        assert!(user_agent().contains("docs/ETHICS.md"));
+    }
+}

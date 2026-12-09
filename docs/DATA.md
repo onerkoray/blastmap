@@ -1,0 +1,66 @@
+# Snapshot format
+
+A snapshot is a directory:
+
+```
+2026-12-09/
+├── manifest.json        how, when, where and with which inputs it was measured
+└── observations.jsonl   one observation per line: sites by rank, then provider zones
+```
+
+The format is versioned by `manifest.schema_version` (currently **1**).
+Readers must reject versions they do not know. Additive changes (new
+optional fields) do not bump the version.
+
+## manifest.json
+
+| Field | Example | Meaning |
+|---|---|---|
+| `schema_version` | `1` | format version |
+| `tool_version` | `"0.1.0"` | blastmap version that measured |
+| `started_at`, `finished_at` | `"2026-12-09T09:24:56Z"` | UTC |
+| `list` | `"tranco:GQ5JK"` | input list, by permanent id |
+| `top` | `1000` | entries of the list measured |
+| `resolver` | `"doh:https://cloudflare-dns.com/dns-query"` | DNS resolver |
+| `asn_table` | `"iptoasn:2026-11-01"` | IP-to-AS table and its date |
+| `tls` | `false` | whether certificate issuers were collected |
+| `catalog` | `"fnv1a:7c91a7593c5fddf9"` | fingerprint of the provider catalogue used for attribution |
+| `vantage` | `"GitHub Actions, ubuntu-24.04"` | where the measurement ran |
+| `sites`, `provider_zones`, `errors` | `1000`, `44`, `2` | counts |
+
+## observations.jsonl
+
+```json
+{"subject":{"kind":"site","domain":"linkedin.com"},"rank":16,
+ "raw":{"ns":["dns1.p09.nsone.net","…","ns1-42.azure-dns.com","…"],
+        "web_name":"www.linkedin.com",
+        "cname":["www.es.lnkdns.net","www.linkedin.com.cdn.cloudflare.net"],
+        "addrs":["104.18.41.41","172.64.146.215"],"asns":[13335,13335]},
+ "uses":{"dns":[{"provider":"ns1","party":"third","evidence":["dns1.p09.nsone.net","…"]},
+                {"provider":"microsoft","party":"private","evidence":["ns1-42.azure-dns.com","…"]}],
+         "cdn":[{"provider":"cloudflare","party":"third","evidence":["www.linkedin.com.cdn.cloudflare.net","AS13335"]}]}}
+```
+
+- `subject`: `{"kind":"site","domain":…}` or
+  `{"kind":"provider","id":…,"zone":…}`.
+- `raw`: the records as collected (see
+  [METHODOLOGY.md §2](METHODOLOGY.md#2-what-is-collected)). Empty fields are
+  omitted. `asns[i]` is `null` when the address is not routed in the AS
+  table.
+- `uses`: attribution per service (`dns`, `cdn`, `hosting`, `ca`). `party`
+  is `private`, `third` or `unknown`. Provider ids are catalogue ids or
+  derived ids: `zone:<domain>`, `as:<number>`, `ca:<organisation>`,
+  `self:<domain>`.
+- `errors`: lookups that failed after a retry.
+
+## Licence and provenance
+
+Published snapshots are released under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Please cite the
+release DOI (see [CITATION.cff](../CITATION.cff)).
+
+Snapshots contain domain names and ranks taken from the Tranco list they
+name, and AS numbers looked up in the iptoasn table they name. They do not
+redistribute either input. Retrieve the list by its id from
+[tranco-list.eu](https://tranco-list.eu); some of its source rankings carry
+their own licences, which the Tranco site lists.
