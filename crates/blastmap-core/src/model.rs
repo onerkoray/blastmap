@@ -125,6 +125,43 @@ pub struct Raw {
     /// Organisation (O=) of the leaf certificate's issuer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub issuer_org: Option<String>,
+    /// Registrable domains named in the leaf certificate's subject
+    /// alternative names (at most 100), used to recognise infrastructure the
+    /// site's own organisation runs under another domain.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub san_domains: Vec<String>,
+    /// The zone's own SOA record as `mname rname` (provider zones and
+    /// unlisted name-server zones).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub soa: Option<String>,
+    /// SOA (`mname rname`) of each unlisted zone the subject's name servers
+    /// live in, keyed by zone. Lets attribution tell a third-party DNS
+    /// operator from the site's own organisation.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub ns_soa: BTreeMap<String, String>,
+}
+
+/// The domain an SOA record's `mname` and `rname` point to: the registrable
+/// domain of the primary name server, and of the responsible mailbox
+/// (`hostmaster.example.com` → `example.com`; the first label is the
+/// mailbox's local part).
+pub fn soa_domains(soa: &str) -> (Option<String>, Option<String>) {
+    let mut parts = soa.split_whitespace();
+    let mname = parts.next().and_then(crate::host::registrable);
+    let rname = parts.next().and_then(|r| {
+        // Skip the local part, honouring an escaped dot ("first\.last.example.com").
+        let bytes = r.as_bytes();
+        let mut i = 0;
+        while i < bytes.len() {
+            match bytes[i] {
+                b'\\' => i += 2,
+                b'.' => return crate::host::registrable(&r[i + 1..]),
+                _ => i += 1,
+            }
+        }
+        None
+    });
+    (mname, rname)
 }
 
 /// One subject, measured once.
@@ -265,6 +302,19 @@ mod tests {
         assert_eq!(Service::parse("cdn"), Some(Service::Cdn));
         assert_eq!(Service::parse("x"), None);
         assert!(!Service::Ca.is_availability());
+    }
+
+    #[test]
+    fn soa_domains_split_mname_and_rname() {
+        assert_eq!(
+            soa_domains("edns101.ultradns.net. noc.twitter.com. 2024011601 3600 600 604800 3600"),
+            (Some("ultradns.net".into()), Some("twitter.com".into()))
+        );
+        assert_eq!(
+            soa_domains("ns1.x.org. first\\.last.example.co.uk. 1"),
+            (Some("x.org".into()), Some("example.co.uk".into()))
+        );
+        assert_eq!(soa_domains(""), (None, None));
     }
 
     #[test]

@@ -17,11 +17,17 @@ not every service its organisation runs.
 
 Domains on [`OPT-OUT.txt`](../OPT-OUT.txt) are skipped.
 
-In addition, every infrastructure zone listed in the provider catalogue
-(`zones = [...]`) is measured in every snapshot. These are the zones in
-which providers' own name servers and CDN hostnames live
-(`cloudfront.net`, `nsone.net`). They make dependencies *between* providers
-visible.
+In addition, every snapshot measures two kinds of zones:
+
+- every infrastructure zone listed in the provider catalogue
+  (`zones = [...]`), where providers' own name servers and CDN hostnames
+  live (`cloudfront.net`, `nsone.net`);
+- every zone that a site's name servers live in, when the catalogue does not
+  cover it and it is not the site's own domain (`ringpublishing.net` for
+  `onet.pl`). These appear as providers named `zone:<domain>`.
+
+For these zones blastmap records only their own NS set and SOA. They make
+dependencies *between* providers visible.
 
 ## 2. What is collected
 
@@ -34,7 +40,8 @@ For every subject (site or provider zone):
 | CNAME chain | the CNAME records returned while resolving the web front, in order | |
 | Addresses | the final `A` (or `AAAA`) records | |
 | Origin AS | longest-prefix lookup of each address in an [iptoasn](https://iptoasn.com) table | the table's date is in the manifest |
-| Certificate issuer | with `--tls`: a TLS handshake to `web_name:443` with SNI, reading the issuer organisation (O=) of the leaf certificate | no HTTP request; certificate not validated (§6 of [ETHICS.md](ETHICS.md)) |
+| Certificate | with `--tls`: a TLS handshake to `web_name:443` with SNI, reading the issuer organisation (O=) and the registrable domains of the subject alternative names of the leaf certificate | no HTTP request; certificate not validated (§6 of [ETHICS.md](ETHICS.md)) |
+| Name-server zone SOA | `SOA` of each zone in §1's second list, copied into the site's record as `ns_soa` | |
 
 DNS is resolved through a public DNS-over-HTTPS resolver (JSON form), by
 default Cloudflare's `https://cloudflare-dns.com/dns-query`. The resolver
@@ -74,7 +81,19 @@ Rules, applied per subject:
    matches, the NS host's registrable domain is looked up in `owns`. If it
    is still unmatched and lies inside the subject's own registrable domain,
    it is self-operated (`self:<domain>`). Otherwise it is attributed to its
-   zone (`zone:<registrable domain>`) as an unlisted third party.
+   zone (`zone:<registrable domain>`), and the zone's SOA decides the party:
+   - if the SOA's primary server (`mname`) or responsible mailbox (`rname`)
+     is in the subject's own domain, a domain on its certificate, or a
+     domain its catalogued owner owns, the zone is the subject's own
+     (*private*). `twtrdns.net`, whose SOA mailbox is `noc.twitter.com`, is
+     Twitter's own;
+   - if the zone serves itself (`mname` inside the zone) and its mailbox
+     belongs to a catalogued provider, the zone is that provider's
+     (`ns3.dnsv5.com` with mailbox `…@dnspod.com` is Tencent's DNSPod);
+   - otherwise it is an unlisted third party. A zone merely *hosted* by a
+     provider (its `mname` is the provider's server) is not attributed to
+     that provider: that is the zone's own dependency, measured separately
+     (§1).
 2. **CDN.** A CNAME target that matches a `cdn_cname` pattern, or an address
    in a `cdn_asn`, attributes the CDN. Unmatched CNAME targets are kept in
    the raw record but not attributed.
@@ -151,11 +170,13 @@ fixed list, with fractional counting for multi-provider sites.
 ## 6. Known limitations
 
 - **Ownership coverage.** An organisation that runs its own name servers
-  under a separate domain (`twtrdns.net` for X) appears as an unlisted third
-  party until the catalogue records that it owns the domain. This
-  over-counts third-party dependence for large organisations. Using
-  certificate SAN overlap and SOA records to infer ownership, as Kashaf et
-  al. did, is planned.
+  under a separate domain is recognised only when the catalogue records the
+  domain, the zone's SOA names the site, or (with `--tls`) the site's
+  certificate names the zone. Other cases still count as third parties,
+  which over-counts third-party dependence for large organisations. These
+  are the SOA and certificate heuristics of Kashaf et al., applied more
+  strictly: a shared hosting provider's SOA does not make two zones one
+  organisation.
 - **AS-based attribution.** An AS identifies a network, not a service. A
   site on Amazon's network may be using any of several AWS services, and a
   reseller's customers appear under the network that hosts the reseller.

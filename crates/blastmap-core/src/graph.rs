@@ -115,7 +115,13 @@ impl Graph {
             let node = Node { name: o.subject.domain().to_owned(), rank: o.rank, uses: o.uses.clone() };
             match &o.subject {
                 Subject::Site { .. } => g.sites.push(node),
-                Subject::Provider { id, .. } => g.providers.entry(id.clone()).or_default().push(node),
+                Subject::Provider { id, zone } => {
+                    // An unlisted name-server zone (`zone:<domain>`) carries DNS.
+                    if id.starts_with("zone:") {
+                        g.roles.entry(zone.clone()).or_default().insert(Service::Dns);
+                    }
+                    g.providers.entry(id.clone()).or_default().push(node)
+                }
             }
         }
         g.sites.sort_by(|a, b| a.rank.cmp(&b.rank).then_with(|| a.name.cmp(&b.name)));
@@ -427,6 +433,20 @@ mod tests {
         let r = g.blast_radius(&Outage { provider: "cloudflare".into(), services: vec![] });
         let names: Vec<&str> = r.affected.iter().map(|a| a.site.as_str()).collect();
         assert_eq!(names, ["dns-user.com"]);
+    }
+
+    #[test]
+    fn unlisted_name_server_zones_cascade() {
+        // A site on its own name servers in socialdns.net, whose zone is served by UltraDNS.
+        let obs = vec![
+            site("social.com", 1, &[(Dns, "zone:socialdns.net", Private)]),
+            zone("zone:socialdns.net", "socialdns.net", &[(Dns, "ultradns", Third)]),
+        ];
+        let g = Graph::new(&obs, ZoneRoles::new());
+        let r = g.blast_radius(&Outage { provider: "ultradns".into(), services: vec![] });
+        assert_eq!(r.affected.len(), 1);
+        assert!(!r.affected[0].direct);
+        assert_eq!(r.cascade[0].provider, "zone:socialdns.net");
     }
 
     #[test]

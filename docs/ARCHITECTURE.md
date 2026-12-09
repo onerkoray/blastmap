@@ -7,7 +7,8 @@
                  │                    │            ─► TLS issuer (optional)               │
                  │                    ▼                                                    │
                  │               blastmap_core::classify  ──►  Observation               │
-                 │  run(): sites + catalogue zones, bounded concurrency, paced queries    │
+                 │  run(): 1 sites · 2 catalogue + name-server zones (NS, SOA) ·          │
+                 │         3 SOA copied into sites, attribution repeated                  │
                  └───────────────────────────────┬────────────────────────────────────────┘
                                                  ▼
                                   snapshot/ manifest.json + observations.jsonl
@@ -41,7 +42,7 @@
 
 `Graph` keeps sites and provider zones apart. A provider zone carries
 services, which `Catalog::zone_roles` derives from where the provider's
-patterns live. Propagation is a monotone fixpoint over a map from provider
+patterns live; an unlisted name-server zone (`zone:<domain>`) carries DNS. Propagation is a monotone fixpoint over a map from provider
 to failed services. It only ever adds services, so it terminates even when
 providers depend on each other in a cycle. See
 [METHODOLOGY.md §4](METHODOLOGY.md#4-what-the-blast-radius-means).

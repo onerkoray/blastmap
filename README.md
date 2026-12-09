@@ -15,12 +15,12 @@ blastmap measures these dependencies site by site, keeps the raw evidence,
 and answers the question directly:
 
 ```console
-$ blastmap radius snapshots/2026-12-09 cloudflare
-cloudflare down: 186 of 1000 sites fail (18.6%); 0 only through another provider, 5 on the provider's own infrastructure
-  cascade: digitalocean dns fails (dns of digitalocean.com via cloudflare)
-       #2 cloudflare.com                           dns via cloudflare
-      #16 linkedin.com                             cdn via cloudflare
-      …
+$ blastmap radius snapshots/2026-12-09 amazon
+amazon down: 279 of 1000 sites fail (27.9%); 4 only through another provider, 8 on the provider's own infrastructure
+  cascade: zone:ringpublishing.net dns fails (dns of ringpublishing.net via amazon)
+  …
+     #947 onet.pl                                  dns via zone:ringpublishing.net
+  …
 
 $ blastmap explain snapshots/2026-12-09 linkedin.com
 linkedin.com
@@ -51,15 +51,18 @@ linkedin.com
 
 From the first development run (top 1,000, 9 December 2026):
 
-- **771 of the 1,000 sites** depend critically on a single third-party
+- **770 of the 1,000 sites** depend critically on a single third-party
   provider for at least one service they need to stay reachable (DNS, CDN or
   hosting).
-- **628 sites** have all of their name servers with one third-party
-  provider. Only 176 spread DNS across more than one provider.
-- A complete outage would take down **27.7%** of the 1,000 sites at Amazon,
-  **18.6%** at Cloudflare and **15.2%** at Akamai, if every cached DNS
+- **639 sites** have all of their name servers with one third-party
+  provider. Only 145 spread DNS across more than one provider.
+- A complete outage would take down **27.9%** of the 1,000 sites at Amazon,
+  **19.0%** at Cloudflare and **15.3%** at Akamai, if every cached DNS
   answer had expired. That is an upper bound: see
   [the methodology](docs/METHODOLOGY.md#what-the-blast-radius-means).
+- Some of those sites fail only **through another provider**. Onet.pl's
+  name servers live in `ringpublishing.net`, and that zone is served by
+  Amazon Route 53.
 
 ## How it works
 
@@ -72,9 +75,10 @@ ranked list ──► collector ──► raw records ──► attribution ─�
 
 1. **Collect.** For each site: the NS records of its zone, the CNAME chain
    and addresses of its web front (`www.` if it exists, otherwise the apex),
-   the origin AS of each address, and, optionally, the issuer of its TLS
-   certificate. Every catalogued provider's own infrastructure zones are
-   measured the same way.
+   the origin AS of each address, and, optionally, the issuer and names of
+   its TLS certificate. Then, for every zone those name servers live in
+   (catalogued or not) and every catalogued provider zone: its own NS set
+   and SOA, so that dependencies *between* providers are measured too.
 2. **Attribute.** A reviewed [provider catalogue](catalog/providers.toml)
    maps NS patterns, CNAME patterns, AS numbers and certificate issuers to
    organisations, and records who owns what. Attribution is pure and
@@ -106,7 +110,7 @@ blastmap concentration snapshots/<date> --service cdn
 ```
 
 At the default 40 queries per second, the top 1,000 sites and the
-catalogue's provider zones took 78 seconds in the first run.
+zones their name servers live in (279) took 76 seconds in the first run.
 
 ## Data, ethics and citation
 

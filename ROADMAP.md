@@ -3,7 +3,7 @@
 ## v0.1 — foundations (this release)
 
 - [x] Snapshot model with raw records, attribution and manifest
-- [x] Reviewed, validated provider catalogue (40 organisations)
+- [x] Reviewed, validated provider catalogue
 - [x] Collector: DNS over HTTPS, iptoasn lookup, TLS issuer
 - [x] Blast radius with transitive provider failures; single points of failure per site; concentration (HHI)
 - [x] Re-attribution of old snapshots with a newer catalogue
@@ -12,7 +12,8 @@
 ## v0.2 — first public dataset
 
 - [ ] Weekly scheduled measurement (top 10,000, with TLS) published as releases with a DOI
-- [ ] Ownership inference from certificate SANs and SOA records (fewer false "third parties")
+- [x] Ownership inference from SOA records and certificate SANs (fewer false "third parties")
+- [x] Unlisted name-server zones measured as providers, so their own DNS dependencies cascade
 - [ ] Validation against Kashaf et al. (IMC 2020) and Internet Society Pulse ([METHODOLOGY.md §7](docs/METHODOLOGY.md#7-validation-plan))
 - [ ] CA infrastructure: OCSP and CRL hosts and their DNS
 

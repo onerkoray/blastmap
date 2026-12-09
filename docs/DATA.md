@@ -26,7 +26,7 @@ optional fields) do not bump the version.
 | `tls` | `false` | whether certificate issuers were collected |
 | `catalog` | `"fnv1a:7c91a7593c5fddf9"` | fingerprint of the provider catalogue used for attribution |
 | `vantage` | `"GitHub Actions, ubuntu-24.04"` | where the measurement ran |
-| `sites`, `provider_zones`, `errors` | `1000`, `44`, `2` | counts |
+| `sites`, `provider_zones`, `errors` | `1000`, `279`, `2` | counts (provider zones include unlisted name-server zones) |
 
 ## observations.jsonl
 
@@ -42,11 +42,15 @@ optional fields) do not bump the version.
 ```
 
 - `subject`: `{"kind":"site","domain":…}` or
-  `{"kind":"provider","id":…,"zone":…}`.
+  `{"kind":"provider","id":…,"zone":…}`. Provider zones carry only `ns`
+  and `soa`; `id` is a catalogue id or `zone:<domain>` for an unlisted
+  name-server zone.
 - `raw`: the records as collected (see
   [METHODOLOGY.md §2](METHODOLOGY.md#2-what-is-collected)). Empty fields are
   omitted. `asns[i]` is `null` when the address is not routed in the AS
-  table.
+  table. `san_domains` (with TLS) lists the certificate's registrable
+  domains; `ns_soa` maps each name-server zone to its SOA (`mname rname`);
+  `soa` is a zone subject's own SOA.
 - `uses`: attribution per service (`dns`, `cdn`, `hosting`, `ca`). `party`
   is `private`, `third` or `unknown`. Provider ids are catalogue ids or
   derived ids: `zone:<domain>`, `as:<number>`, `ca:<organisation>`,

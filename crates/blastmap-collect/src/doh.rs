@@ -20,6 +20,7 @@ pub enum RType {
     A = 1,
     Ns = 2,
     Cname = 5,
+    Soa = 6,
     Aaaa = 28,
 }
 
@@ -29,6 +30,7 @@ impl RType {
             RType::A => "A",
             RType::Ns => "NS",
             RType::Cname => "CNAME",
+            RType::Soa => "SOA",
             RType::Aaaa => "AAAA",
         }
     }

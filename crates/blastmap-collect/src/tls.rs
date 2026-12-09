@@ -78,9 +78,18 @@ pub fn connector() -> TlsConnector {
     TlsConnector::from(Arc::new(config))
 }
 
-/// The issuer organisation (O=) of the certificate `host:443` presents.
-/// `Ok(None)` when the certificate's issuer has no organisation.
-pub async fn issuer_org(connector: &TlsConnector, host: &str, timeout: Duration) -> Result<Option<String>> {
+/// What blastmap reads from a certificate.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CertInfo {
+    /// Issuer organisation (O=), when the issuer has one.
+    pub issuer_org: Option<String>,
+    /// Registrable domains of the subject alternative names, sorted, at
+    /// most 100.
+    pub san_domains: Vec<String>,
+}
+
+/// Reads the certificate `host:443` presents.
+pub async fn certificate(connector: &TlsConnector, host: &str, timeout: Duration) -> Result<CertInfo> {
     let name = ServerName::try_from(host.to_owned()).map_err(|_| anyhow!("{host} is not a valid server name"))?;
     let handshake = async {
         let tcp = TcpStream::connect((host, 443)).await.with_context(|| format!("connecting to {host}:443"))?;
@@ -88,16 +97,34 @@ pub async fn issuer_org(connector: &TlsConnector, host: &str, timeout: Duration)
         let (_, session) = tls.get_ref();
         let leaf =
             session.peer_certificates().and_then(|c| c.first()).ok_or_else(|| anyhow!("{host}: no certificate"))?;
-        issuer_org_of(leaf.as_ref())
+        cert_info(leaf.as_ref())
     };
     tokio::time::timeout(timeout, handshake).await.map_err(|_| anyhow!("TLS to {host} timed out"))?
 }
 
+/// Issuer organisation and SAN domains of a DER certificate.
+pub fn cert_info(der: &[u8]) -> Result<CertInfo> {
+    let (_, cert) = x509_parser::parse_x509_certificate(der).map_err(|e| anyhow!("unparsable certificate: {e}"))?;
+    let issuer_org = cert.issuer().iter_organization().next().and_then(|o| o.as_str().ok()).map(str::to_owned);
+    let mut san_domains: Vec<String> = Vec::new();
+    if let Ok(Some(san)) = cert.subject_alternative_name() {
+        for name in &san.value.general_names {
+            if let x509_parser::extensions::GeneralName::DNSName(d) = name
+                && let Some(r) = blastmap_core::host::registrable(d.trim_start_matches("*."))
+            {
+                san_domains.push(r);
+            }
+        }
+    }
+    san_domains.sort();
+    san_domains.dedup();
+    san_domains.truncate(100);
+    Ok(CertInfo { issuer_org, san_domains })
+}
+
 /// The issuer organisation of a DER certificate.
 pub fn issuer_org_of(der: &[u8]) -> Result<Option<String>> {
-    let (_, cert) = x509_parser::parse_x509_certificate(der).map_err(|e| anyhow!("unparsable certificate: {e}"))?;
-    let org = cert.issuer().iter_organization().next().and_then(|o| o.as_str().ok()).map(str::to_owned);
-    Ok(org)
+    Ok(cert_info(der)?.issuer_org)
 }
 
 #[cfg(test)]
@@ -120,6 +147,17 @@ mod tests {
 
         let bare = rcgen::CertificateParams::new(vec!["x.test".into()]).unwrap().self_signed(&key).unwrap();
         assert_eq!(issuer_org_of(bare.der()).unwrap(), None);
+
+        let sans = rcgen::CertificateParams::new(vec![
+            "www.twitter.com".into(),
+            "*.twimg.com".into(),
+            "x.com".into(),
+            "api.x.com".into(),
+        ])
+        .unwrap()
+        .self_signed(&key)
+        .unwrap();
+        assert_eq!(cert_info(sans.der()).unwrap().san_domains, ["twimg.com", "twitter.com", "x.com"]);
     }
 
     #[test]

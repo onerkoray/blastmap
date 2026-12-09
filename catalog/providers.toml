@@ -28,9 +28,9 @@
 id = "cloudflare"
 name = "Cloudflare"
 source = "https://www.peeringdb.com/asn/13335"
-owns = ["cloudflare.com", "cloudflare.net", "cloudflare-dns.com", "workers.dev", "pages.dev"]
-zones = ["cloudflare.com", "cloudflare.net"]
-dns = ["*.ns.cloudflare.com"]
+owns = ["cloudflare.com", "cloudflare.net", "cloudflare-dns.com", "workers.dev", "pages.dev", "foundationdns.com", "foundationdns.net", "foundationdns.org"]
+zones = ["cloudflare.com", "cloudflare.net", "foundationdns.com"]
+dns = ["*.ns.cloudflare.com", "*.foundationdns.com", "*.foundationdns.net", "*.foundationdns.org"]
 cdn_cname = ["*.cdn.cloudflare.net"]
 cdn_asn = [13335, 209242]
 ca_org = ["Cloudflare, Inc."]
@@ -50,9 +50,9 @@ ca_org = ["Amazon"]
 id = "google"
 name = "Google"
 source = "https://cloud.google.com/dns/docs/overview"
-owns = ["google.com", "youtube.com", "gstatic.com", "googleapis.com", "googleusercontent.com", "googlevideo.com", "ggpht.com", "doubleclick.net", "blogger.com", "android.com", "gmail.com", "googledomains.com", "googlehosted.com", "pki.goog"]
-zones = ["google.com", "googledomains.com", "pki.goog"]
-dns = ["ns-cloud-*.googledomains.com", "ns*.google.com"]
+owns = ["google.com", "youtube.com", "gstatic.com", "googleapis.com", "googleusercontent.com", "googlevideo.com", "ggpht.com", "doubleclick.net", "blogger.com", "android.com", "gmail.com", "googledomains.com", "googlehosted.com", "pki.goog", "zdns.google"]
+zones = ["google.com", "googledomains.com", "pki.goog", "zdns.google"]
+dns = ["ns-cloud-*.googledomains.com", "ns*.google.com", "*.zdns.google"]
 cdn_cname = ["*.googlehosted.com"]
 hosting_asn = [15169, 396982]
 ca_org = ["Google Trust Services", "Google Trust Services LLC"]
@@ -119,9 +119,9 @@ ca_org = ["Apple Inc."]
 id = "oracle"
 name = "Oracle (Dyn)"
 source = "https://www.peeringdb.com/asn/31898"
-owns = ["oracle.com", "dynect.net"]
-zones = ["dynect.net"]
-dns = ["*.dynect.net"]
+owns = ["oracle.com", "dynect.net", "oraclecloud.net"]
+zones = ["dynect.net", "oraclecloud.net"]
+dns = ["*.dynect.net", "*.dns.oraclecloud.net"]
 hosting_asn = [31898]
 
 [[provider]]
@@ -137,9 +137,9 @@ hosting_asn = [45102, 37963]
 id = "tencent"
 name = "Tencent Cloud (DNSPod)"
 source = "https://www.tencentcloud.com/document/product/302"
-owns = ["tencent.com", "qq.com", "dnspod.net"]
+owns = ["tencent.com", "qq.com", "dnspod.net", "dnspod.com", "dnsv5.com"]
 zones = ["dnspod.net"]
-dns = ["*.dnspod.net"]
+dns = ["*.dnspod.net", "*.dnsv5.com"]
 hosting_asn = [132203, 45090]
 
 # ------------------------------------------------------------ DNS providers
@@ -156,9 +156,9 @@ dns = ["*.nsone.net"]
 id = "ultradns"
 name = "UltraDNS (DigiCert)"
 source = "https://www.digicert.com/dns"
-owns = ["ultradns.net", "ultradns.com", "ultradns.org", "ultradns.biz", "ultradns.info"]
+owns = ["ultradns.net", "ultradns.com", "ultradns.org", "ultradns.biz", "ultradns.info", "ultradns.co.uk"]
 zones = ["ultradns.net"]
-dns = ["*.ultradns.net", "*.ultradns.com", "*.ultradns.org", "*.ultradns.biz", "*.ultradns.info"]
+dns = ["*.ultradns.net", "*.ultradns.com", "*.ultradns.org", "*.ultradns.biz", "*.ultradns.info", "*.ultradns.co.uk"]
 
 [[provider]]
 id = "godaddy"
@@ -176,6 +176,31 @@ source = "https://dnsmadeeasy.com/"
 owns = ["dnsmadeeasy.com"]
 zones = ["dnsmadeeasy.com"]
 dns = ["*.dnsmadeeasy.com"]
+
+[[provider]]
+id = "constellix"
+name = "Constellix (DigiCert)"
+source = "https://constellix.com/"
+owns = ["constellix.com", "constellix.net"]
+zones = ["constellix.com"]
+dns = ["*.constellix.com", "*.constellix.net"]
+
+[[provider]]
+id = "regru"
+name = "REG.RU"
+source = "https://www.peeringdb.com/asn/197695"
+owns = ["reg.ru"]
+zones = ["reg.ru"]
+dns = ["*.reg.ru"]
+hosting_asn = [197695]
+
+[[provider]]
+id = "ru-center"
+name = "RU-CENTER"
+source = "https://www.nic.ru/"
+owns = ["nic.ru"]
+zones = ["nic.ru"]
+dns = ["*.nic.ru"]
 
 [[provider]]
 id = "namecheap"

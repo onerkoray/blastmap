@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use crate::catalog::{AsnRole, Catalog, Provider};
 use crate::host::{normalise, registrable};
-use crate::model::{Party, Raw, Service, Subject, Use};
+use crate::model::{Party, Raw, Service, Subject, Use, soa_domains};
 
 /// Attributes the raw records of one subject.
 ///
@@ -14,8 +14,11 @@ use crate::model::{Party, Raw, Service, Subject, Use};
 ///
 /// * **DNS** — each NS host is matched against catalogue patterns. An
 ///   unmatched NS host inside the subject's own registrable domain is
-///   self-operated (`self:<domain>`); any other unmatched host is attributed
-///   to its zone (`zone:<registrable domain>`), a third party.
+///   self-operated (`self:<domain>`). Any other unmatched host is attributed
+///   to its zone (`zone:<registrable domain>`), which the zone's SOA can
+///   refine: a zone whose SOA names the subject's own domain (or a domain in
+///   its certificate) is the subject's own, private; a self-hosted zone whose
+///   SOA mailbox belongs to a catalogued provider is that provider.
 /// * **CDN** — a CNAME target matching a catalogue pattern, or an address in
 ///   an autonomous system the catalogue marks as a CDN or proxy.
 /// * **Hosting** — only when no CDN was found: the autonomous system of each
@@ -34,6 +37,12 @@ pub fn classify(subject: &Subject, raw: &Raw, catalog: &Catalog) -> BTreeMap<Ser
     let party = |p: &Provider| {
         if owner.is_some_and(|o| o.id == p.id) { Party::Private } else { Party::Third }
     };
+    // Domains that stand for the subject's own organisation.
+    let mut own_domains: Vec<String> = own_zone.iter().cloned().collect();
+    own_domains.extend(raw.san_domains.iter().cloned());
+    if let Some(o) = owner {
+        own_domains.extend(o.owns.iter().cloned());
+    }
     let mut out: BTreeMap<Service, Vec<Use>> = BTreeMap::new();
 
     for host in &raw.ns {
@@ -45,7 +54,30 @@ pub fn classify(subject: &Subject, raw: &Raw, catalog: &Catalog) -> BTreeMap<Ser
         } else {
             match registrable(&host) {
                 Some(z) if Some(&z) == own_zone.as_ref() => (format!("self:{z}"), Party::Private),
-                Some(z) => (format!("zone:{z}"), Party::Third),
+                Some(z) => {
+                    let (mname, rname) = raw.ns_soa.get(&z).map(|s| soa_domains(s)).unwrap_or((None, None));
+                    let names_us = [&mname, &rname].into_iter().flatten().any(|d| own_domains.contains(d));
+                    let operator = rname
+                        .as_deref()
+                        .filter(|_| mname.as_deref() == Some(z.as_str()))
+                        .and_then(|r| catalog.owner_of(r));
+                    if names_us {
+                        add(&mut out, Service::Dns, format!("zone:{z}"), Party::Private, host.clone());
+                        add(
+                            &mut out,
+                            Service::Dns,
+                            format!("zone:{z}"),
+                            Party::Private,
+                            format!("SOA {}", raw.ns_soa[&z]),
+                        );
+                        continue;
+                    } else if let Some(p) = operator {
+                        add(&mut out, Service::Dns, p.id.clone(), party(p), host.clone());
+                        add(&mut out, Service::Dns, p.id.clone(), party(p), format!("SOA {}", raw.ns_soa[&z]));
+                        continue;
+                    }
+                    (format!("zone:{z}"), Party::Third)
+                }
                 None => continue,
             }
         };
@@ -173,6 +205,33 @@ mod tests {
         assert_eq!(ids(&u, Service::Dns), [("zone:example-dns.net".to_string(), Party::Third)]);
         assert_eq!(dependence(&u[&Service::Dns]), Dependence::Critical);
         assert_eq!(ids(&u, Service::Ca), [("ca:Example Trust Ltd".to_string(), Party::Third)]);
+    }
+
+    #[test]
+    fn soa_refines_unlisted_name_server_zones() {
+        let c = Catalog::builtin();
+        // A site on socialdns.net, whose SOA mailbox is at socialsite.com (the
+        // pattern of twitter.com on twtrdns.net).
+        let mut raw = Raw { ns: vec!["a.u06.socialdns.net".into()], ..Raw::default() };
+        raw.ns_soa.insert("socialdns.net".into(), "edns101.ultradns.net. noc.socialsite.com. 1 2 3 4 5".into());
+        let u = classify(&site("unrelated.com"), &raw, &c);
+        assert_eq!(ids(&u, Service::Dns), [("zone:socialdns.net".to_string(), Party::Third)], "SOA names another org");
+        let u = classify(&site("socialsite.com"), &raw, &c);
+        assert_eq!(ids(&u, Service::Dns), [("zone:socialdns.net".to_string(), Party::Private)], "SOA names the site");
+        let u =
+            classify(&site("social.example"), &Raw { san_domains: vec!["socialsite.com".into()], ..raw.clone() }, &c);
+        assert_eq!(ids(&u, Service::Dns), [("zone:socialdns.net".to_string(), Party::Private)], "certificate names it");
+        // A self-hosted zone whose SOA mailbox is at a catalogued provider: that provider.
+        let mut raw = Raw { ns: vec!["ns3.qcloud-dns.com".into()], ..Raw::default() };
+        raw.ns_soa.insert("qcloud-dns.com".into(), "ns3.qcloud-dns.com. enterprise3dnsadmin.dnspod.com. 1".into());
+        let u = classify(&site("shop.cn"), &raw, &c);
+        assert_eq!(ids(&u, Service::Dns), [("tencent".to_string(), Party::Third)]);
+        assert!(u[&Service::Dns][0].evidence.iter().any(|e| e.starts_with("SOA ")));
+        // A zone merely *hosted* on a provider is not that provider.
+        let mut raw = Raw { ns: vec!["ns1.smallhost.net".into()], ..Raw::default() };
+        raw.ns_soa.insert("smallhost.net".into(), "kate.ns.cloudflare.com. dns.cloudflare.com. 1".into());
+        let u = classify(&site("customer.com"), &raw, &c);
+        assert_eq!(ids(&u, Service::Dns), [("zone:smallhost.net".to_string(), Party::Third)]);
     }
 
     #[test]
