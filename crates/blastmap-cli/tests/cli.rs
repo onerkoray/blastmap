@@ -123,3 +123,31 @@ fn catalogue_summary() {
     assert!(ok);
     assert!(out.contains("cloudflare") && out.contains("dns cdn"), "{out}");
 }
+
+#[test]
+fn diff_two_snapshots() {
+    let dir = tempfile::tempdir().unwrap();
+    let (a, b) = (dir.path().join("a"), dir.path().join("b"));
+    std::fs::create_dir_all(&a).unwrap();
+    std::fs::create_dir_all(&b).unwrap();
+    write_snapshot(&a, Catalog::builtin().fingerprint());
+    write_snapshot(&b, Catalog::builtin().fingerprint());
+    // Same snapshot: nothing changed.
+    let (ok, out, err) = blastmap(&["diff", a.to_str().unwrap(), b.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    assert!(out.contains("0 provider changes"), "{out}");
+    // Move only-cloudflare.example to Route 53 in the second.
+    let text = std::fs::read_to_string(b.join("observations.jsonl")).unwrap();
+    let moved = text.replacen(
+        r#""provider":"cloudflare","party":"third","evidence":["kate.ns.cloudflare.com"]"#,
+        r#""provider":"amazon","party":"third","evidence":["ns-1.awsdns-01.org"]"#,
+        1,
+    );
+    assert_ne!(moved, text);
+    std::fs::write(b.join("observations.jsonl"), moved).unwrap();
+    let (ok, out, _) = blastmap(&["diff", a.to_str().unwrap(), b.to_str().unwrap()]);
+    assert!(ok);
+    assert!(out.contains("1 provider changes"), "{out}");
+    assert!(out.contains("only-cloudflare.example") && out.contains("cloudflare → amazon"), "{out}");
+    assert!(out.contains("blast radius:"), "{out}");
+}

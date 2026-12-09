@@ -11,6 +11,7 @@
 
 pub mod catalog;
 pub mod classify;
+pub mod diff;
 pub mod graph;
 pub mod host;
 pub mod model;

@@ -16,10 +16,12 @@
 - [x] Unlisted name-server zones measured as providers, so their own DNS dependencies cascade
 - [ ] Validation against Kashaf et al. (IMC 2020) and Internet Society Pulse ([METHODOLOGY.md §7](docs/METHODOLOGY.md#7-validation-plan))
 - [ ] CA infrastructure: OCSP and CRL hosts and their DNS
+- [ ] Repeated web-front lookups through several resolvers, so DNS-steered multi-CDN sites count as redundant
 
 ## v0.3 — the series and the explorer
 
-- [ ] Columnar storage of all snapshots; "as of" queries and week-over-week change
+- [x] Week-over-week change between two snapshots (`blastmap diff`)
+- [ ] Columnar storage of all snapshots; "as of" queries across the series
 - [x] Browser explorer (`web/`): pick a provider, see its blast radius; enter a domain, see its single points of failure
 - [ ] Serve it at blastmap.korayoner.dev with each weekly snapshot
 - [ ] Country views from multiple vantage points (RIPE Atlas)
