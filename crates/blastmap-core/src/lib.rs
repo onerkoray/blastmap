@@ -15,6 +15,7 @@ pub mod diff;
 pub mod graph;
 pub mod host;
 pub mod model;
+pub mod report;
 
 pub use catalog::Catalog;
 pub use classify::classify;

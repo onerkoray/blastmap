@@ -4,6 +4,7 @@
 
 ### Added
 
+- `blastmap report`: the standard Markdown summary of a snapshot (dependence per service, critical share on the three largest providers, HHI, largest blast radii); weekly release notes use it.
 - `--also-resolver`: the web front is looked up through further DoH resolvers and every answer is kept.
 - Weekly measurement workflow publishes `snapshot-YYYY-MM-DD` releases (archive, checksum, change since the previous release) and rebuilds the explorer on the newest one; the explorer ranks the 150 most-used providers, so it stays fast on 10,000 sites.
 - `blastmap diff`: provider changes per site and service between two snapshots, single points of failure created, removed or moved, and blast-radius changes per provider.

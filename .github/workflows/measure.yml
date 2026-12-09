@@ -71,11 +71,11 @@ jobs:
             echo
             echo "Format: [docs/DATA.md](https://github.com/onerkoray/blastmap/blob/main/docs/DATA.md) · Method: [docs/METHODOLOGY.md](https://github.com/onerkoray/blastmap/blob/main/docs/METHODOLOGY.md) · Licence: CC BY 4.0"
             echo
-            echo '```'
-            for p in amazon cloudflare akamai google fastly microsoft; do target/release/blastmap radius "$s" $p | head -1; done
+            target/release/blastmap report "$s"
             echo
-            for sv in dns cdn hosting ca; do target/release/blastmap concentration "$s" --service $sv --limit 5; echo; done
-            echo "Change since ${prev:-(none)}:"
+            echo "**Change since ${prev:-(none)}**"
+            echo
+            echo '```'
             cat diff.txt
             echo '```'
           } > notes.md

@@ -94,6 +94,16 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// The standard summary of a snapshot as Markdown: dependence per
+    /// service, concentration, and the largest blast radii.
+    Report {
+        snapshot: PathBuf,
+        /// Rows in the blast-radius table.
+        #[arg(long, default_value_t = 15)]
+        top: usize,
+        #[arg(long)]
+        json: bool,
+    },
     /// What changed between two snapshots: provider moves, new and ended
     /// single points of failure, blast-radius changes.
     Diff {
@@ -294,6 +304,15 @@ fn run(cli: Cli) -> Result<()> {
             out!("  {:<34} {:>7} {:>9} {:>8}", "provider", "share", "sites", "critical");
             for p in c.providers.iter().take(limit) {
                 out!("  {:<34} {:>6.1}% {:>9} {:>8}", p.provider, p.share * 100.0, p.sites, p.critical);
+            }
+        }
+        Command::Report { snapshot, top, json } => {
+            let (m, obs) = load(&snapshot)?;
+            let r = blastmap_core::report::report(&obs, &Catalog::builtin().zone_roles(), top);
+            if json {
+                out!("{}", serde_json::to_string_pretty(&r)?);
+            } else {
+                out!("{}", r.to_markdown(&m));
             }
         }
         Command::Diff { before, after, limit, json } => {

@@ -60,6 +60,7 @@ published snapshot.
 | Which providers can each take a given site down on their own? | `blastmap explain` |
 | How concentrated is each market, and how many sites depend on a single third party? | `blastmap concentration` |
 | How do these answers change from week to week? | `blastmap diff` between two snapshots |
+| What is the standard summary of a snapshot? | `blastmap report` (Markdown, as in each release) |
 
 From the first development run (top 1,000, 9 December 2026):
 
