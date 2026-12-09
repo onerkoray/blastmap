@@ -64,6 +64,11 @@ Weekly snapshots are published as GitHub releases named
 directory layout), its SHA-256 checksum and, in the release notes, the
 change since the previous release (`blastmap diff`).
 
+Each release is also deposited on Zenodo as a new version of one dataset
+record ("blastmap: weekly snapshots of …"), which gives every snapshot a
+DOI; the release's source code gets its own DOI through Zenodo's GitHub
+integration.
+
 Published snapshots are released under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Please cite the
 release DOI (see [CITATION.cff](../CITATION.cff)).
