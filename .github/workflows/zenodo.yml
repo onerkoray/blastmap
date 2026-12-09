@@ -1,0 +1,47 @@
+name: Deposit a release on Zenodo
+
+# Deposits an already published release's data files on Zenodo (for
+# releases made before ZENODO_TOKEN was set, or to retry). Releases made
+# from now on are deposited by the workflow that publishes them.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. snapshot-2026-12-09"
+        required: true
+      publish:
+        description: "Publish the Zenodo version (false: leave it as a draft)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  deposit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Download the release
+        run: |
+          case "$TAG" in snapshot-*) ;; *) echo "not a data release tag: $TAG"; exit 1 ;; esac
+          gh release download "$TAG" --dir release
+          (cd release && sha256sum --check --strict *.sha256)
+          gh release view "$TAG" --json body --jq .body > notes.md
+      - name: Deposit
+        env:
+          ZENODO_TOKEN: ${{ secrets.ZENODO_TOKEN }}
+        run: |
+          publish=""
+          [ "${{ inputs.publish }}" = "true" ] && publish="--publish"
+          files=""
+          for f in release/*; do files="$files --file $f"; done
+          scripts/zenodo_deposit.py --title "blastmap: weekly snapshots of the web's DNS, CDN, hosting and certificate dependencies" --version "${TAG#snapshot-}" --description-file notes.md --license cc-by-4.0 \
+            --keyword "internet measurement" --keyword DNS --keyword CDN --keyword resilience --keyword "third-party dependencies" \
+            --related https://github.com/onerkoray/blastmap  $files $publish
