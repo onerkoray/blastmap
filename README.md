@@ -15,14 +15,14 @@ blastmap measures these dependencies site by site, keeps the raw evidence,
 and answers the question directly:
 
 ```console
-$ blastmap radius snapshots/2026-12-09 amazon
+$ blastmap radius snapshots/dev-1000 amazon
 amazon down: 279 of 1000 sites fail (27.9%); 4 only through another provider, 8 on the provider's own infrastructure
   cascade: zone:ringpublishing.net dns fails (dns of ringpublishing.net via amazon)
   …
      #947 onet.pl                                  dns via zone:ringpublishing.net
   …
 
-$ blastmap explain snapshots/2026-12-09 linkedin.com
+$ blastmap explain snapshots/dev-1000 linkedin.com
 linkedin.com
   dns      Redundant
            ns1 (Third) ← dns1.p09.nsone.net, …
@@ -34,13 +34,12 @@ linkedin.com
 ```
 
 > **Status: v0.1, pre-release.** The model, collector and analyses work and
-> are tested. From the first scheduled run, a snapshot of the top 10,000 is
-> published every Monday as a [release](https://github.com/onerkoray/blastmap/releases)
-> and the explorer moves to it. The figures in this README come from a first development run:
-> one vantage point, no TLS data, the top 1,000 sites of Tranco list
-> [`GQ5JK`](https://tranco-list.eu/list/GQ5JK/1000000), 9 December 2026.
-> They show what the tool does. They are not yet a published dataset. See
-> [ROADMAP.md](ROADMAP.md).
+> are tested. A snapshot of the top 10,000 is published every Monday as a
+> [release](https://github.com/onerkoray/blastmap/releases); the first is
+> [`snapshot-2026-12-09`](https://github.com/onerkoray/blastmap/releases/tag/snapshot-2026-12-09).
+> All figures come from one vantage point (GitHub Actions, United States)
+> and have not yet been validated against earlier studies
+> ([plan](docs/METHODOLOGY.md#7-validation-plan)).
 
 ## In the browser
 
@@ -62,20 +61,25 @@ published snapshot.
 | How do these answers change from week to week? | `blastmap diff` between two snapshots |
 | What is the standard summary of a snapshot? | `blastmap report` (Markdown, as in each release) |
 
-From the first development run (top 1,000, 9 December 2026):
+From the first published snapshot (top 10,000 of Tranco list `GQ5JK`, with
+TLS, measured 9 December 2026):
 
-- **770 of the 1,000 sites** depend critically on a single third-party
-  provider for at least one service they need to stay reachable (DNS, CDN or
-  hosting).
-- **639 sites** have all of their name servers with one third-party
-  provider. Only 145 spread DNS across more than one provider.
-- A complete outage would take down **27.9%** of the 1,000 sites at Amazon,
-  **19.0%** at Cloudflare and **15.3%** at Akamai, if every cached DNS
-  answer had expired. That is an upper bound: see
+- **8,440 of the 10,000 sites (84.4%)** depend critically on a single
+  third-party provider for at least one service they need to stay
+  reachable (DNS, CDN or hosting).
+- **74.4%** have all of their name servers with one third-party provider;
+  12.0% spread DNS across more than one. Cloudflare, Amazon and Akamai
+  alone are the sole DNS provider of 53.1% of the sites.
+- A complete outage would take down **32.3%** of the sites at Cloudflare,
+  **27.9%** at Amazon and **11.2%** at Akamai, if every cached DNS answer
+  had expired. That is an upper bound: see
   [the methodology](docs/METHODOLOGY.md#what-the-blast-radius-means).
-- Some of those sites fail only **through another provider**. Onet.pl's
-  name servers live in `ringpublishing.net`, and that zone is served by
-  Amazon Route 53.
+- **37 other providers fail with Cloudflare**, because their own zones'
+  DNS runs on it: among them DigitalOcean's DNS service and the
+  `myshopify.com` zone behind Shopify's storefront CDN. 42 sites fail only
+  through such a cascade.
+
+The full table is in the release notes and in `blastmap report`.
 
 ## How it works
 
