@@ -20,7 +20,7 @@
                  └─────────────────────────────────────────────────────────────────────────┘
                                                  │
                                      blastmap CLI (radius, explain, concentration,
-                                     reattribute, catalog) · later: browser explorer
+                                     reattribute, catalog) · blastmap-wasm + web/ explorer
 ```
 
 ## Principles
@@ -51,7 +51,5 @@ providers depend on each other in a cycle. See
 
 - `blastmap-store`: columnar storage of the snapshot series (Parquet) and
   "as of" queries across snapshots.
-- A static browser explorer (WebAssembly build of the core over published
-  snapshots).
 - Additional collectors: multi-vantage measurement through RIPE Atlas, and
   OCSP/CRL hosts of certificate authorities.

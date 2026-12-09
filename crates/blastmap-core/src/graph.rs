@@ -194,7 +194,7 @@ impl Graph {
     /// Every provider whose complete outage would take `site` down, with
     /// the path that does it: the site's single points of failure,
     /// including the ones it only reaches through another provider.
-    pub fn single_points_of_failure(&self, site: &str) -> Option<Vec<(String, Vec<String>)>> {
+    pub fn single_points_of_failure(&self, site: &str) -> Option<Vec<Spof>> {
         let node = self.sites.iter().find(|n| n.name == site)?;
         // Candidates: every provider reachable from the site's uses.
         let mut candidates: BTreeSet<String> = BTreeSet::new();
@@ -217,28 +217,16 @@ impl Graph {
             let outage = Outage { provider: p.clone(), services: vec![] };
             let (failed, cascade) = self.propagate(&outage);
             if let Some((service, through)) = failing(&node.uses, &failed) {
-                let mut path = vec![format!("{} via {}", service.as_str(), through.join("+"))];
                 // Only the cascade steps that lead to this site.
                 let mut wanted: Vec<String> = through.clone();
-                let mut steps: Vec<&Cascade> = Vec::new();
+                let mut steps: Vec<Cascade> = Vec::new();
                 while let Some(id) = wanted.pop() {
                     if let Some(c) = cascade.iter().find(|c| c.provider == id && !steps.contains(c)) {
-                        steps.push(c);
+                        steps.push(c.clone());
                         wanted.extend(c.through.iter().cloned());
                     }
                 }
-                path.extend(steps.iter().map(|c| {
-                    let what: Vec<&str> = c.services.iter().map(|s| s.as_str()).collect();
-                    format!(
-                        "{} {} fails: {} of {} via {}",
-                        c.provider,
-                        what.join("+"),
-                        c.service.as_str(),
-                        c.zone,
-                        c.through.join("+")
-                    )
-                }));
-                out.push((p, path));
+                out.push(Spof { provider: p, service, through, cascade: steps });
             }
         }
         Some(out)
@@ -284,6 +272,35 @@ impl Graph {
         providers.sort_by(|a, b| b.share.total_cmp(&a.share).then_with(|| a.provider.cmp(&b.provider)));
         let hhi = providers.iter().map(|p| (p.share * 100.0).powi(2)).sum();
         Concentration { service, sites: self.sites.len(), with_service, critical_sites, hhi, providers }
+    }
+}
+
+/// A single point of failure of a site: `provider`'s outage takes the
+/// site's `service` down through `through`, after `cascade`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Spof {
+    pub provider: String,
+    pub service: Service,
+    pub through: Vec<String>,
+    pub cascade: Vec<Cascade>,
+}
+
+impl Spof {
+    /// One line: `dns via smallcdn; smallcdn cdn fails: dns of smallcdn.net via cloudflare`.
+    pub fn describe(&self) -> String {
+        let mut parts = vec![format!("{} via {}", self.service.as_str(), self.through.join("+"))];
+        parts.extend(self.cascade.iter().map(|c| {
+            let what: Vec<&str> = c.services.iter().map(|s| s.as_str()).collect();
+            format!(
+                "{} {} fails: {} of {} via {}",
+                c.provider,
+                what.join("+"),
+                c.service.as_str(),
+                c.zone,
+                c.through.join("+")
+            )
+        }));
+        parts.join("; ")
     }
 }
 
@@ -390,7 +407,7 @@ mod tests {
         let obs = snapshot();
         let g = Graph::new(&obs, test_roles());
         let spof = g.single_points_of_failure("c.com").unwrap();
-        let ids: Vec<&str> = spof.iter().map(|(p, _)| p.as_str()).collect();
+        let ids: Vec<&str> = spof.iter().map(|s| s.provider.as_str()).collect();
         assert_eq!(ids, ["cloudflare", "smallcdn"]);
         assert!(g.single_points_of_failure("b.com").unwrap().is_empty());
         assert!(g.single_points_of_failure("nope.com").is_none());

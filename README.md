@@ -40,6 +40,14 @@ linkedin.com
 > They show what the tool does. They are not yet a published dataset. See
 > [ROADMAP.md](ROADMAP.md).
 
+## In the browser
+
+[`web/`](web/) is an explorer over a published snapshot: pick a provider
+and see every site its outage takes down, and which other providers fail
+with it; look up a site and see its providers and its single points of
+failure. It runs `blastmap-core` compiled to WebAssembly, so the page and
+the CLI give the same answers. It will be served at blastmap.korayoner.dev.
+
 ## What it answers
 
 | Question | Command |
@@ -135,6 +143,7 @@ zones their name servers live in (279) took 76 seconds in the first run.
 | `crates/blastmap-core` | data model, catalogue, attribution, graph analyses (no network; builds for WebAssembly) |
 | `crates/blastmap-collect` | DNS over HTTPS, IP-to-AS table, TLS issuer, measurement runs |
 | `crates/blastmap-cli` | the `blastmap` command |
+| `crates/blastmap-wasm`, `web/` | the browser explorer |
 | `catalog/providers.toml` | the provider catalogue ([how to contribute](docs/CATALOGUE.md)) |
 | `docs/` | methodology, ethics, data format, architecture |
 

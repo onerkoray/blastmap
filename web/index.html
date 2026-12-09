@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>blastmap · what fails when a provider does</title>
+<meta name="author" content="Koray Öner">
+<meta name="description" content="Which websites fail when a DNS, CDN or hosting provider goes down, including the ones that fail only through another provider. An open, versioned measurement of the web's infrastructure dependencies.">
+<meta property="og:title" content="blastmap · what fails when a provider does">
+<meta property="og:description" content="Pick a provider and see every site its outage takes down, directly or through another provider's dependency on it.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314171d'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%238b919a' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5.5' fill='none' stroke='%23c88626' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%237d93f0'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <a class="brand" href="./" aria-label="blastmap">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><circle cx="16" cy="16" r="10" class="logo-outer"/><circle cx="16" cy="16" r="5.5" class="logo-mid"/><circle cx="16" cy="16" r="2" class="logo-core"/></svg>
+      <span>blastmap</span>
+      <small>what fails when a provider does</small>
+    </a>
+    <span class="chip" id="snapshot" title="The snapshot this page reads">loading…</span>
+    <div class="right">
+      <a class="iconbtn" href="https://github.com/onerkoray/blastmap/blob/main/docs/METHODOLOGY.md" aria-label="Methodology" title="Methodology"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h7.5L13 5v8.5H3z M10.5 2.5V5H13 M5.5 8h5 M5.5 10.5h5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></a>
+      <button class="iconbtn" id="theme" aria-label="Theme"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/></svg></button>
+      <a class="iconbtn" href="https://github.com/onerkoray/blastmap" aria-label="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.82 1.23.82.72 1.23 1.88.87 2.34.67.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg></a>
+    </div>
+  </header>
+
+  <section class="kpis" aria-label="Headline numbers">
+    <div class="kpi"><span class="l">Sites measured</span><b id="k-sites">–</b><small id="k-sites-n"></small></div>
+    <div class="kpi"><span class="l">Depend on one third party</span><b id="k-crit">–</b><small>for DNS, CDN or hosting</small></div>
+    <div class="kpi"><span class="l">DNS with a single third party</span><b id="k-dns">–</b><small id="k-dns-n"></small></div>
+    <div class="kpi"><span class="l">Largest blast radius</span><b id="k-top">–</b><small id="k-top-n"></small></div>
+  </section>
+
+  <nav class="providers" aria-label="Providers">
+    <div class="ph">
+      <h2>Providers</h2>
+      <div class="seg" role="radiogroup" aria-label="Which services fail">
+        <button role="radio" data-s="all" aria-checked="true">All</button>
+        <button role="radio" data-s="dns" aria-checked="false">DNS</button>
+        <button role="radio" data-s="cdn" aria-checked="false">CDN</button>
+        <button role="radio" data-s="hosting" aria-checked="false">Hosting</button>
+      </div>
+      <p class="legend"><i class="sw direct"></i>direct <i class="sw indirect"></i>through another provider <i class="sw own"></i>its own sites</p>
+    </div>
+    <ol id="plist"></ol>
+  </nav>
+
+  <main class="radius" id="radius" aria-live="polite">
+    <p class="empty">Loading the snapshot…</p>
+  </main>
+
+  <aside class="site" aria-label="Site">
+    <label class="search"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <input id="q" list="sites" placeholder="Look up a site, e.g. linkedin.com" autocomplete="off" spellcheck="false"></label>
+    <datalist id="sites"></datalist>
+    <div id="explain"><p class="empty">Pick a site from the list in the middle, or type one, to see its providers and every outage that would take it down on its own.</p></div>
+  </aside>
+
+  <footer class="foot">
+    <span>Built by <a href="https://korayoner.dev/koray-oner/">Koray Öner</a></span>
+    <span id="caveat">An outage's blast radius here is an upper bound: it assumes a complete outage and expired DNS caches.</span>
+    <a href="https://github.com/onerkoray/blastmap/blob/main/docs/DATA.md">Data CC BY 4.0</a>
+  </footer>
+</div>
+</body>
+</html>

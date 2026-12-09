@@ -180,6 +180,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "blastmap-wasm"
+version = "0.1.0"
+dependencies = [
+ "blastmap-core",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"

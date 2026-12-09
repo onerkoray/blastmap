@@ -12,4 +12,5 @@
 - Name-server zones outside the catalogue are measured (NS and SOA) and act as providers (`zone:<domain>`), so a site whose name servers sit in a zone served by another provider fails with that provider.
 - SOA-based attribution: a name-server zone whose SOA names the site (or a domain on its certificate) is the site's own; a self-served zone whose SOA mailbox belongs to a catalogued provider is that provider's.
 - Certificates: subject alternative names are recorded as registrable domains (`san_domains`).
+- Browser explorer (`web/`, `blastmap-wasm`): blast radius per provider and service, cascades, single points of failure per site, over the snapshot the page ships; same palette and byline as the other korayoner.dev tools.
 - Methodology, ethics, data-format and catalogue documentation.

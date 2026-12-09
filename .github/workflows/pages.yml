@@ -1,0 +1,93 @@
+name: Explorer (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', 'crates/**', 'catalog/**', 'Cargo.*', '.github/workflows/pages.yml']
+  pull_request:
+    paths: ['web/**', 'crates/**', 'catalog/**', 'Cargo.*', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: blastmap-pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      artifact: ${{ steps.package.outputs.name }}
+      enabled: ${{ steps.pages.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Build WebAssembly
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          cargo +stable build --locked --release -p blastmap-wasm --target wasm32-unknown-unknown
+      - name: Generate JavaScript bindings
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          archive=wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz
+          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' \
+            "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/$archive" --output "$archive"
+          printf '%s  %s\n' 9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f "$archive" | sha256sum --check --strict
+          tar -xzf "$archive"
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm-bindgen" \
+            --target web --no-typescript --out-dir web/pkg \
+            target/wasm32-unknown-unknown/release/blastmap_wasm.wasm
+      - run: node web/smoke.mjs
+      - name: Prepare public files
+        id: package
+        run: |
+          mkdir -p site
+          cp -r web/index.html web/style.css web/app.js web/theme.js web/fonts web/data web/pkg site/
+          echo "name=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: site
+      # Deploying needs GitHub Pages turned on in the repository settings
+      # (Source: GitHub Actions). Until it is, the page is built and checked
+      # but not published, and the run stays green.
+      - name: Is GitHub Pages turned on?
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" --silent 2>/dev/null; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "GitHub Pages is not turned on for this repository; the page was built but not deployed." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.build.outputs.enabled == 'true'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ needs.build.outputs.artifact }}

@@ -249,8 +249,8 @@ fn run(cli: Cli) -> Result<()> {
                 out!("  no single provider takes it down");
             } else {
                 out!("  single points of failure:");
-                for (p, path) in spof {
-                    out!("    {p}: {}", path.join("; "));
+                for s in spof {
+                    out!("    {}: {}", s.provider, s.describe());
                 }
             }
         }

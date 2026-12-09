@@ -20,7 +20,8 @@
 ## v0.3 — the series and the explorer
 
 - [ ] Columnar storage of all snapshots; "as of" queries and week-over-week change
-- [ ] Browser explorer at blastmap.korayoner.dev: pick a provider, see its blast radius; enter a domain, see its dependency tree
+- [x] Browser explorer (`web/`): pick a provider, see its blast radius; enter a domain, see its single points of failure
+- [ ] Serve it at blastmap.korayoner.dev with each weekly snapshot
 - [ ] Country views from multiple vantage points (RIPE Atlas)
 
 ## Later

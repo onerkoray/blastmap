@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "tool_version": "0.1.0",
+  "started_at": "2026-12-09T11:14:59Z",
+  "finished_at": "2026-12-09T11:16:15Z",
+  "list": "tranco:GQ5JK",
+  "top": 1000,
+  "resolver": "doh:https://cloudflare-dns.com/dns-query",
+  "asn_table": "iptoasn:2026-11-01",
+  "tls": false,
+  "catalog": "fnv1a:a61c659dd8d032aa",
+  "vantage": "development sandbox, DoH via Cloudflare, no TLS",
+  "sites": 1000,
+  "provider_zones": 279,
+  "errors": 2
+}

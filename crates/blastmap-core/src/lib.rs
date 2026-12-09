@@ -17,5 +17,5 @@ pub mod model;
 
 pub use catalog::Catalog;
 pub use classify::classify;
-pub use graph::{Graph, Outage, Radius};
+pub use graph::{Graph, Outage, Radius, Spof};
 pub use model::{Dependence, Manifest, Observation, Party, Raw, Service, Subject, Use};
