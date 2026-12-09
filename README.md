@@ -34,7 +34,9 @@ linkedin.com
 ```
 
 > **Status: v0.1, pre-release.** The model, collector and analyses work and
-> are tested. The figures in this README come from a first development run:
+> are tested. From the first scheduled run, a snapshot of the top 10,000 is
+> published every Monday as a [release](https://github.com/onerkoray/blastmap/releases)
+> and the explorer moves to it. The figures in this README come from a first development run:
 > one vantage point, no TLS data, the top 1,000 sites of Tranco list
 > [`GQ5JK`](https://tranco-list.eu/list/GQ5JK/1000000), 9 December 2026.
 > They show what the tool does. They are not yet a published dataset. See
@@ -46,7 +48,9 @@ linkedin.com
 and see every site its outage takes down, and which other providers fail
 with it; look up a site and see its providers and its single points of
 failure. It runs `blastmap-core` compiled to WebAssembly, so the page and
-the CLI give the same answers. It will be served at blastmap.korayoner.dev.
+the CLI give the same answers. It is served at
+[blastmap.korayoner.dev](https://blastmap.korayoner.dev), on the newest
+published snapshot.
 
 ## What it answers
 
@@ -56,6 +60,7 @@ the CLI give the same answers. It will be served at blastmap.korayoner.dev.
 | Which providers can each take a given site down on their own? | `blastmap explain` |
 | How concentrated is each market, and how many sites depend on a single third party? | `blastmap concentration` |
 | How do these answers change from week to week? | `blastmap diff` between two snapshots |
+| What is the standard summary of a snapshot? | `blastmap report` (Markdown, as in each release) |
 
 From the first development run (top 1,000, 9 December 2026):
 

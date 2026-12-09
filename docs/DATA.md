@@ -21,7 +21,7 @@ optional fields) do not bump the version.
 | `started_at`, `finished_at` | `"2026-12-09T09:24:56Z"` | UTC |
 | `list` | `"tranco:GQ5JK"` | input list, by permanent id |
 | `top` | `1000` | entries of the list measured |
-| `resolver` | `"doh:https://cloudflare-dns.com/dns-query"` | DNS resolver |
+| `resolver` | `"doh:https://cloudflare-dns.com/dns-query; doh:https://dns.google/resolve (web front)"` | DNS resolvers; the second and later ones were asked for the web front only |
 | `asn_table` | `"iptoasn:2026-11-01"` | IP-to-AS table and its date |
 | `tls` | `false` | whether certificate issuers were collected |
 | `catalog` | `"fnv1a:7c91a7593c5fddf9"` | fingerprint of the provider catalogue used for attribution |
@@ -58,6 +58,11 @@ optional fields) do not bump the version.
 - `errors`: lookups that failed after a retry.
 
 ## Licence and provenance
+
+Weekly snapshots are published as GitHub releases named
+`snapshot-YYYY-MM-DD`, each with `snapshot-YYYY-MM-DD.tar.gz` (this
+directory layout), its SHA-256 checksum and, in the release notes, the
+change since the previous release (`blastmap diff`).
 
 Published snapshots are released under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Please cite the

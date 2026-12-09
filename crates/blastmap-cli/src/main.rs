@@ -45,6 +45,11 @@ enum Command {
         /// DNS-over-HTTPS endpoint (JSON form).
         #[arg(long, default_value = "https://cloudflare-dns.com/dns-query")]
         resolver: String,
+        /// Further DoH endpoints asked for each site's web front (repeatable),
+        /// e.g. https://dns.google/resolve: providers seen through any of
+        /// them are recorded.
+        #[arg(long = "also-resolver")]
+        also_resolver: Vec<String>,
         /// Queries per second, across all workers.
         #[arg(long, default_value_t = 40)]
         qps: u32,
@@ -86,6 +91,16 @@ enum Command {
         service: String,
         #[arg(long, default_value_t = 15)]
         limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// The standard summary of a snapshot as Markdown: dependence per
+    /// service, concentration, and the largest blast radii.
+    Report {
+        snapshot: PathBuf,
+        /// Rows in the blast-radius table.
+        #[arg(long, default_value_t = 15)]
+        top: usize,
         #[arg(long)]
         json: bool,
     },
@@ -158,6 +173,7 @@ fn run(cli: Cli) -> Result<()> {
             asn_id,
             out,
             resolver,
+            also_resolver,
             qps,
             concurrency,
             tls,
@@ -183,6 +199,10 @@ fn run(cli: Cli) -> Result<()> {
             );
             let collector = Arc::new(Collector {
                 doh: Doh::new(&resolver, qps, &blastmap_collect::user_agent())?,
+                also: also_resolver
+                    .iter()
+                    .map(|r| Doh::new(r, qps, &blastmap_collect::user_agent()))
+                    .collect::<anyhow::Result<_>>()?,
                 asn: asn_table,
                 catalog: Catalog::builtin(),
                 tls: tls.then(blastmap_collect::tls::connector),
@@ -284,6 +304,15 @@ fn run(cli: Cli) -> Result<()> {
             out!("  {:<34} {:>7} {:>9} {:>8}", "provider", "share", "sites", "critical");
             for p in c.providers.iter().take(limit) {
                 out!("  {:<34} {:>6.1}% {:>9} {:>8}", p.provider, p.share * 100.0, p.sites, p.critical);
+            }
+        }
+        Command::Report { snapshot, top, json } => {
+            let (m, obs) = load(&snapshot)?;
+            let r = blastmap_core::report::report(&obs, &Catalog::builtin().zone_roles(), top);
+            if json {
+                out!("{}", serde_json::to_string_pretty(&r)?);
+            } else {
+                out!("{}", r.to_markdown(&m));
             }
         }
         Command::Diff { before, after, limit, json } => {

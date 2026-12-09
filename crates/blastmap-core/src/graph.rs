@@ -270,7 +270,8 @@ impl Graph {
             })
             .collect();
         providers.sort_by(|a, b| b.share.total_cmp(&a.share).then_with(|| a.provider.cmp(&b.provider)));
-        let hhi = providers.iter().map(|p| (p.share * 100.0).powi(2)).sum();
+        // `+ 0.0` turns the empty sum (-0.0 for f64) into 0.
+        let hhi = providers.iter().map(|p| (p.share * 100.0).powi(2)).sum::<f64>() + 0.0;
         Concentration { service, sites: self.sites.len(), with_service, critical_sites, hhi, providers }
     }
 }

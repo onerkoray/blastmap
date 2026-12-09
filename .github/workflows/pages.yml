@@ -49,6 +49,20 @@ jobs:
           "$RUNNER_TEMP/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm-bindgen" \
             --target web --no-typescript --out-dir web/pkg \
             target/wasm32-unknown-unknown/release/blastmap_wasm.wasm
+      - name: Use the latest published snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release list --limit 50 --json tagName --jq '[.[] | select(.tagName | startswith("snapshot-"))][0].tagName // ""')
+          if [ -n "$tag" ]; then
+            gh release download "$tag" --pattern "$tag.tar.gz" --pattern "$tag.tar.gz.sha256" --dir "$RUNNER_TEMP/snap"
+            (cd "$RUNNER_TEMP/snap" && sha256sum --check --strict "$tag.tar.gz.sha256")
+            tar -xzf "$RUNNER_TEMP/snap/$tag.tar.gz" -C "$RUNNER_TEMP/snap"
+            cp "$RUNNER_TEMP/snap/$tag/manifest.json" "$RUNNER_TEMP/snap/$tag/observations.jsonl" web/data/
+            echo "Explorer built on $tag." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No published snapshot yet; the explorer uses web/data as committed." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - run: node web/smoke.mjs
       - name: Prepare public files
         id: package

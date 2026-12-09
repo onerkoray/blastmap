@@ -83,6 +83,10 @@ pub fn read_opt_out(text: &str) -> Vec<String> {
 /// Shared state of a measurement run.
 pub struct Collector {
     pub doh: Doh,
+    /// Further resolvers asked for the web front only. DNS-steered CDNs can
+    /// answer differently per resolver location; the union of the answers
+    /// shows every provider a site's traffic may go to.
+    pub also: Vec<Doh>,
     pub asn: AsnTable,
     pub catalog: Catalog,
     pub tls: Option<tokio_rustls::TlsConnector>,
@@ -130,6 +134,23 @@ impl Collector {
                 Err(e) => errors.push(format!("aaaa {domain}: {e:#}")),
             }
         }
+        if let Some(web) = raw.web_name.clone() {
+            let rtype = if raw.addrs.iter().any(IpAddr::is_ipv4) { RType::A } else { RType::Aaaa };
+            for doh in &self.also {
+                match doh.query(&web, rtype).await {
+                    Ok(r) if r.status == 0 => {
+                        for c in r.data_of(RType::Cname) {
+                            if !raw.cname.iter().any(|x| x == c) {
+                                raw.cname.push(c.to_owned());
+                            }
+                        }
+                        raw.addrs.extend(r.data_of(rtype).filter_map(|a| a.parse::<IpAddr>().ok()));
+                    }
+                    Ok(_) => {}
+                    Err(e) => errors.push(format!("{} {web} via {}: {e:#}", rtype_name(rtype), doh.endpoint())),
+                }
+            }
+        }
         raw.addrs.sort();
         raw.addrs.dedup();
         raw.asns = raw.addrs.iter().map(|a| self.asn.lookup(*a)).collect();
@@ -167,6 +188,10 @@ impl Collector {
         let uses = classify(&subject, &raw, &self.catalog);
         Observation { subject, rank: None, raw, uses, errors }
     }
+}
+
+fn rtype_name(r: RType) -> &'static str {
+    if r == RType::A { "a" } else { "aaaa" }
 }
 
 /// The `mname rname` part of an SOA record's data.
@@ -291,7 +316,10 @@ pub async fn run(collector: Arc<Collector>, targets: Vec<Target>, settings: Run,
         finished_at: now_rfc3339(),
         list: settings.list,
         top: settings.top,
-        resolver: format!("doh:{}", collector.doh.endpoint()),
+        resolver: std::iter::once(format!("doh:{}", collector.doh.endpoint()))
+            .chain(collector.also.iter().map(|d| format!("doh:{} (web front)", d.endpoint())))
+            .collect::<Vec<_>>()
+            .join("; "),
         asn_table: settings.asn_table,
         tls: collector.tls.is_some(),
         catalog: collector.catalog.fingerprint().to_owned(),

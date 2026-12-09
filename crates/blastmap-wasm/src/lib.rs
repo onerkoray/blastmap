@@ -124,14 +124,25 @@ impl Explorer {
     /// blast radius of its outage (optionally one service), largest first.
     pub fn providers(&self, service: &str) -> Result<String, String> {
         let services = services_of(service)?;
-        let mut ids: BTreeSet<String> = BTreeSet::new();
+        // Rank candidates by how many subjects use them, then compute the exact
+        // radius for the 150 most used: enough for every provider that can
+        // take more than a handful of sites down, and fast on 10,000 sites.
+        let mut used: BTreeMap<String, usize> = BTreeMap::new();
         for o in &self.obs {
             for (s, uses) in &o.uses {
                 if s.is_availability() && (services.is_empty() || services.contains(s)) {
-                    ids.extend(uses.iter().filter(|u| !u.provider.starts_with("self:")).map(|u| u.provider.clone()));
+                    let mut seen = BTreeSet::new();
+                    for u in uses.iter().filter(|u| !u.provider.starts_with("self:")) {
+                        if seen.insert(&u.provider) {
+                            *used.entry(u.provider.clone()).or_default() += 1;
+                        }
+                    }
                 }
             }
         }
+        let mut ranked: Vec<(String, usize)> = used.into_iter().collect();
+        ranked.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        let ids: Vec<String> = ranked.into_iter().take(150).map(|(id, _)| id).collect();
         let total = self.graph.site_count().max(1) as f64;
         let mut rows: Vec<ProviderRow> = ids
             .into_iter()
