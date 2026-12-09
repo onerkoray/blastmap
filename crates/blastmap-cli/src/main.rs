@@ -89,6 +89,17 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// What changed between two snapshots: provider moves, new and ended
+    /// single points of failure, blast-radius changes.
+    Diff {
+        before: PathBuf,
+        after: PathBuf,
+        /// Rows to print per section.
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
+        #[arg(long)]
+        json: bool,
+    },
     /// Re-attribute a snapshot's raw records with this build's catalogue,
     /// writing a new snapshot. No network access.
     Reattribute {
@@ -273,6 +284,61 @@ fn run(cli: Cli) -> Result<()> {
             out!("  {:<34} {:>7} {:>9} {:>8}", "provider", "share", "sites", "critical");
             for p in c.providers.iter().take(limit) {
                 out!("  {:<34} {:>6.1}% {:>9} {:>8}", p.provider, p.share * 100.0, p.sites, p.critical);
+            }
+        }
+        Command::Diff { before, after, limit, json } => {
+            let (mb, ob) = load(&before)?;
+            let (ma, oa) = load(&after)?;
+            let d = blastmap_core::diff::diff(&ob, &oa, &Catalog::builtin().zone_roles());
+            if json {
+                out!("{}", serde_json::to_string_pretty(&d)?);
+                return Ok(());
+            }
+            out!("{} ({}) → {} ({})", mb.finished_at, mb.list, ma.finished_at, ma.list);
+            out!(
+                "sites: {} → {}; {} in both, {} new to the list, {} left it",
+                d.sites_before,
+                d.sites_after,
+                d.common,
+                d.added.len(),
+                d.removed.len()
+            );
+            out!(
+                "{} provider changes; {} created a single point of failure, {} removed one, {} moved one to another provider",
+                d.changes.len(),
+                d.became_critical,
+                d.stopped_being_critical,
+                d.critical_moved
+            );
+            if !d.radius.is_empty() {
+                out!("blast radius:");
+                for r in d.radius.iter().take(limit) {
+                    out!(
+                        "  {:<34} {:>5} → {:<5} ({:+.1} points)",
+                        r.provider,
+                        r.before,
+                        r.after,
+                        100.0 * (r.share_after - r.share_before)
+                    );
+                }
+            }
+            if !d.changes.is_empty() {
+                out!("changes:");
+                for c in d.changes.iter().take(limit) {
+                    let rank = c.rank.map(|r| format!("#{r}")).unwrap_or_default();
+                    out!(
+                        "  {rank:>7} {:<32} {:<8} {} → {} ({:?} → {:?})",
+                        c.site,
+                        c.service.as_str(),
+                        if c.before.is_empty() { "-".into() } else { c.before.join("+") },
+                        if c.after.is_empty() { "-".into() } else { c.after.join("+") },
+                        c.dependence_before,
+                        c.dependence_after
+                    );
+                }
+                if d.changes.len() > limit {
+                    out!("  … {} more (--limit)", d.changes.len() - limit);
+                }
             }
         }
         Command::Reattribute { snapshot, out } => {

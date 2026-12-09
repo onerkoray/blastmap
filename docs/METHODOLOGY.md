@@ -182,6 +182,13 @@ fixed list, with fractional counting for multi-provider sites.
   reseller's customers appear under the network that hosts the reseller.
 - **CDNs without CNAMEs or a catalogued AS** are not detected.
 - **One vantage point and one resolver per snapshot** (§2).
+- **One answer per name.** Some sites steer traffic between CDNs by DNS,
+  so two lookups minutes apart can name different providers. Two runs of
+  the same list two hours apart (`blastmap diff`) disagreed on the CDN of 6
+  of 1,000 sites and on the hosting network of 11, among them pinterest.com
+  (Fastly → Akamai) and php.net (bunny.net + CDN77 → bunny.net). Such a site is redundant in practice but can look
+  critical in one snapshot. Repeated lookups through more than one resolver
+  are planned.
 - **Transitive dependencies are followed only through catalogued zones.**
   A dependency through an unlisted provider's own infrastructure is not
   seen.

@@ -55,7 +55,7 @@ the CLI give the same answers. It will be served at blastmap.korayoner.dev.
 | If provider *P* (or only its DNS, or only its CDN) fails, which sites go down, including the sites that fail only because *another* provider depends on *P*? | `blastmap radius` |
 | Which providers can each take a given site down on their own? | `blastmap explain` |
 | How concentrated is each market, and how many sites depend on a single third party? | `blastmap concentration` |
-| How do these answers change from week to week? | one snapshot per run, each with a manifest |
+| How do these answers change from week to week? | `blastmap diff` between two snapshots |
 
 From the first development run (top 1,000, 9 December 2026):
 
