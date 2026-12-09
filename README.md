@@ -38,8 +38,9 @@ linkedin.com
 > [release](https://github.com/onerkoray/blastmap/releases); the first is
 > [`snapshot-2026-12-09`](https://github.com/onerkoray/blastmap/releases/tag/snapshot-2026-12-09).
 > All figures come from one vantage point (GitHub Actions, United States)
-> and have not yet been validated against earlier studies
-> ([plan](docs/METHODOLOGY.md#7-validation-plan)).
+> and have not yet been validated: the first comparison with Kashaf et
+> al. (2020) and Internet Society Pulse, and a 200-row attribution review
+> sheet, are in [docs/VALIDATION.md](docs/VALIDATION.md).
 
 ## In the browser
 

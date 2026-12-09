@@ -4,6 +4,7 @@
 
 ### Added
 
+- `--ranked N` on `concentration` and `report`; `blastmap sample`, a reproducible 200-row attribution review sheet; docs/VALIDATION.md compares the first snapshot with Kashaf et al. (2020) and Internet Society Pulse, including where they disagree.
 - Each published snapshot is deposited on Zenodo as a new version of one dataset record (`scripts/zenodo_deposit.py`, tested against a fake of the deposit API); drafts until `ZENODO_PUBLISH` is turned on.
 - `blastmap report`: the standard Markdown summary of a snapshot (dependence per service, critical share on the three largest providers, HHI, largest blast radii); weekly release notes use it.
 - `--also-resolver`: the web front is looked up through further DoH resolvers and every answer is kept.

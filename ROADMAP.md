@@ -15,7 +15,8 @@
 - [ ] A DOI for each release (Zenodo)
 - [x] Ownership inference from SOA records and certificate SANs (fewer false "third parties")
 - [x] Unlisted name-server zones measured as providers, so their own DNS dependencies cascade
-- [ ] Validation against Kashaf et al. (IMC 2020) and Internet Society Pulse ([METHODOLOGY.md §7](docs/METHODOLOGY.md#7-validation-plan))
+- [x] First comparison with Kashaf et al. (IMC 2020) and Internet Society Pulse, and an attribution review sheet ([docs/VALIDATION.md](docs/VALIDATION.md))
+- [ ] Review the sheet; a top-100K run for a like-for-like comparison; explain the DNS HHI gap with Pulse
 - [ ] CA infrastructure: OCSP and CRL hosts and their DNS
 - [x] Web-front lookups through a second resolver, so CDNs steered per resolver count as redundant
 - [ ] Repeated lookups over time, for steering that changes by the minute

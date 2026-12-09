@@ -202,6 +202,8 @@ fixed list, with fractional counting for multi-provider sites.
 
 ## 7. Validation plan
 
+The first comparisons and the review sheet are in [VALIDATION.md](VALIDATION.md).
+
 Before the first dataset release:
 
 1. Repeat the top-100K measurement and compare the direct/indirect critical
