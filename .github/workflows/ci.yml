@@ -80,3 +80,15 @@ jobs:
           target/release/blastmap concentration smoke --service dns
           target/release/blastmap concentration smoke --service ca
           test "$(jq .sites smoke/manifest.json)" = 25
+
+  site-kit:
+    name: Site kit is current
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Head, logo, footer, favicon and kit.css come from the korayoner.dev
+      # site kit (scripts/kit/); this fails if the page no longer matches it.
+      - run: node scripts/kit/kit.mjs check web

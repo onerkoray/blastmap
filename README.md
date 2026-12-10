@@ -1,5 +1,8 @@
 # blastmap
 
+<!-- project-logo -->
+<img src="brand/logo.svg" alt="blastmap logo" width="72">
+
 **An open, versioned map of which DNS, CDN, hosting and certificate providers
 the web depends on, and of which sites fail when one of those providers goes
 down.**

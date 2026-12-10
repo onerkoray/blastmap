@@ -1,0 +1,11 @@
+{
+  "id": "blastmap",
+  "title": "blastmap · what fails when a provider does",
+  "description": "Which websites fail when a DNS, CDN or hosting provider goes down, including the ones that fail only through another provider. An open, versioned measurement of the web's infrastructure dependencies.",
+  "tagline": "what fails when a provider does",
+  "note": "<span id=\"caveat\">An outage’s blast radius here is an upper bound: it assumes a complete outage and expired DNS caches.</span> <a href=\"https://github.com/onerkoray/blastmap/blob/main/docs/DATA.md\">About the data</a>",
+  "repo": "onerkoray/blastmap",
+  "licence": "Apache-2.0 · data CC BY 4.0",
+  "logo": "../brand/logo.svg",
+  "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+}

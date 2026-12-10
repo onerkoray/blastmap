@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- The page follows the korayoner.dev site kit (scripts/kit/): one head with canonical address, theme colours, a favicon set (SVG, ICO, 96 px PNG, touch icon) and a social card (og.png); the family logo tile; a footer with the licence, the source and the other projects. CI checks that the page still matches the kit.
+
 ### Added
 
 - Zenodo: software releases (`v*`) are archived by `software.yml` as a software record of their own; large snapshots get a dataset record of their own (`measure-large.yml`, and `zenodo.yml` for `large-*` tags). The GitHub integration is retired for this repository: it archived the data release `large-2026-12-10` as a software version.
