@@ -213,8 +213,10 @@ Before the first dataset release:
 
 1. Repeat the top-100K measurement and compare the direct/indirect critical
    dependency rates with Kashaf et al. (2020), allowing for six years of
-   change.
+   change. *Done for direct rates (`large-2026-12-10`); the CDN comparison
+   needs a CNAME-only count of subresources to be like for like.*
 2. Compare provider shares with Internet Society Pulse for the same month.
+   *Done for the top 1,000; the DNS gap is explained in VALIDATION §2.1.*
 3. Hand-check a stratified sample of 200 attributions against public
    documentation and publish the sample with its error rate.
 4. Measure the same list from at least three vantage points and report how
