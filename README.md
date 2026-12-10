@@ -130,6 +130,12 @@ blastmap concentration snapshots/<date> --service cdn
 At the default 40 queries per second, the top 1,000 sites and the
 zones their name servers live in (279) took 76 seconds in the first run.
 
+Large lists are measured in parts of the same list and merged:
+`blastmap measure ... --after 10000 --top 20000` measures ranks 10,001 to
+20,000, and `blastmap merge --out snapshots/large part-*` joins consecutive
+parts into one snapshot. The `Measure (large)` workflow does this for the
+top 100,000.
+
 ## Data, ethics and citation
 
 - **Snapshots** are JSON Lines with a manifest that names the input list,

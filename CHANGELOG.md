@@ -4,6 +4,7 @@
 
 ### Added
 
+- Large runs in parts: `measure --after N` measures ranks N+1 to `--top`, and `blastmap merge` combines consecutive parts of one list into one snapshot (provider zones kept once). The `Measure (large)` workflow measures the top 100,000 in ten parts, four at a time, and can publish a `large-YYYY-MM-DD` release.
 - `--ranked N` on `concentration` and `report`; `blastmap sample`, a reproducible 200-row attribution review sheet; docs/VALIDATION.md compares the first snapshot with Kashaf et al. (2020) and Internet Society Pulse, including where they disagree.
 - Each published snapshot is deposited on Zenodo as a new version of one dataset record (`scripts/zenodo_deposit.py`, tested against a fake of the deposit API); drafts until `ZENODO_PUBLISH` is turned on.
 - `blastmap report`: the standard Markdown summary of a snapshot (dependence per service, critical share on the three largest providers, HHI, largest blast radii); weekly release notes use it.

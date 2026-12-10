@@ -333,6 +333,7 @@ mod tests {
             finished_at: "2026-12-09T00:01:00Z".into(),
             list: "test".into(),
             top: 3,
+            first_rank: 1,
             resolver: "-".into(),
             asn_table: "-".into(),
             tls: false,

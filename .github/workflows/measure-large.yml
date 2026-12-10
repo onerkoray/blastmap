@@ -1,0 +1,144 @@
+name: Measure (large)
+
+# An occasional large snapshot (default: the top 100,000 sites), measured in
+# parts of 10,000 ranks that run side by side and are then merged with
+# `blastmap merge`. All parts use the same list and iptoasn table, fetched
+# once. At most four parts run at a time, so the resolvers see at most four
+# times the rate of a weekly run (see docs/ETHICS.md). Published, when asked,
+# as a release `large-YYYY-MM-DD`; the explorer keeps using the weekly
+# `snapshot-` releases.
+on:
+  workflow_dispatch:
+    inputs:
+      parts:
+        description: "Parts of 10,000 ranks (10 = top 100,000)"
+        default: "10"
+      publish:
+        description: "Publish a release (false: keep the snapshot as a workflow artifact only)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: measure-large
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      list_id: ${{ steps.inputs.outputs.list_id }}
+      asn_id: ${{ steps.inputs.outputs.asn_id }}
+      parts: ${{ steps.parts.outputs.parts }}
+      day: ${{ steps.parts.outputs.day }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Inputs
+        id: inputs
+        run: scripts/fetch-inputs.sh data >> "$GITHUB_OUTPUT"
+      - name: Parts
+        id: parts
+        env:
+          PARTS: ${{ inputs.parts }}
+        run: |
+          case "$PARTS" in ''|*[!0-9]*) echo "parts must be a number" >&2; exit 1;; esac
+          [ "$PARTS" -ge 1 ] && [ "$PARTS" -le 100 ] || { echo "parts must be 1–100" >&2; exit 1; }
+          echo "parts=$(python3 -c "import json,sys;print(json.dumps(list(range(int(sys.argv[1])))))" "$PARTS")" >> "$GITHUB_OUTPUT"
+          echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: inputs
+          path: data/
+          retention-days: 7
+
+  measure:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        part: ${{ fromJSON(needs.prepare.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo +stable build --locked --release -p blastmap
+      - uses: actions/download-artifact@v7
+        with:
+          name: inputs
+          path: data
+      - name: Measure part ${{ matrix.part }}
+        env:
+          PART: ${{ matrix.part }}
+          LIST_ID: ${{ needs.prepare.outputs.list_id }}
+          ASN_ID: ${{ needs.prepare.outputs.asn_id }}
+        run: |
+          after=$((PART * 10000))
+          target/release/blastmap measure --list data/tranco.csv --list-id "$LIST_ID" \
+            --after "$after" --top $((after + 10000)) --asn data/ip2asn-combined.tsv.gz --asn-id "$ASN_ID" \
+            --also-resolver https://dns.google/resolve \
+            --out "part-$PART" --tls --vantage "GitHub Actions, ubuntu-24.04"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: part-${{ matrix.part }}
+          path: part-${{ matrix.part }}/
+          retention-days: 7
+
+  merge:
+    needs: [prepare, measure]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # create the release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DAY: ${{ needs.prepare.outputs.day }}
+      PUBLISH: ${{ inputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo +stable build --locked --release -p blastmap
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: part-*
+          path: parts
+      - name: Merge
+        run: |
+          s="large-$DAY"
+          target/release/blastmap merge --out "$s" parts/part-*
+          top=$(jq -r .top "$s/manifest.json")
+          {
+            echo "Large blastmap snapshot: the top $top sites of $(jq -r .list $s/manifest.json), measured in parts from $(jq -r .started_at $s/manifest.json) to $(jq -r .finished_at $s/manifest.json) from $(jq -r .vantage $s/manifest.json)."
+            echo
+            echo "Format: [docs/DATA.md](https://github.com/onerkoray/blastmap/blob/main/docs/DATA.md) · Method: [docs/METHODOLOGY.md](https://github.com/onerkoray/blastmap/blob/main/docs/METHODOLOGY.md) · Licence: CC BY 4.0"
+            echo
+            target/release/blastmap report "$s"
+          } > notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+          tar -czf "$s.tar.gz" "$s"
+          sha256sum "$s.tar.gz" > "$s.tar.gz.sha256"
+          echo "top=$top" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: large-${{ needs.prepare.outputs.day }}
+          path: |
+            large-${{ needs.prepare.outputs.day }}.tar.gz
+            large-${{ needs.prepare.outputs.day }}.tar.gz.sha256
+            notes.md
+          retention-days: 90
+      - name: Publish
+        if: env.PUBLISH == 'true'
+        run: |
+          s="large-$DAY"
+          gh release create "$s" "$s.tar.gz" "$s.tar.gz.sha256" --target "$GITHUB_SHA" \
+            --title "Large snapshot $DAY (top $top)" --notes-file notes.md --latest=false

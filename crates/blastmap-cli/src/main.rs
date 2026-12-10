@@ -30,9 +30,12 @@ enum Command {
         /// Name of the list for the manifest, e.g. `tranco:GQ5JK`.
         #[arg(long)]
         list_id: String,
-        /// How many entries of the list to measure.
+        /// The last rank to measure.
         #[arg(long, default_value_t = 1000)]
         top: u32,
+        /// Start after this rank (to measure a large list in parts; see `merge`).
+        #[arg(long, default_value_t = 0)]
+        after: u32,
         /// iptoasn table (`ip2asn-combined.tsv.gz`).
         #[arg(long)]
         asn: PathBuf,
@@ -134,6 +137,12 @@ enum Command {
         limit: usize,
         #[arg(long)]
         json: bool,
+    },
+    /// Combine snapshots measured in parts (`measure --after`) into one.
+    Merge {
+        #[arg(long)]
+        out: PathBuf,
+        parts: Vec<PathBuf>,
     },
     /// Re-attribute a snapshot's raw records with this build's catalogue,
     /// writing a new snapshot. No network access.
@@ -248,6 +257,7 @@ fn run(cli: Cli) -> Result<()> {
             list,
             list_id,
             top,
+            after,
             asn,
             asn_id,
             out,
@@ -265,7 +275,8 @@ fn run(cli: Cli) -> Result<()> {
                 Err(e) => return Err(e).with_context(|| format!("reading {}", opt_out.display())),
             };
             let file = std::fs::File::open(&list).with_context(|| format!("opening {}", list.display()))?;
-            let targets = read_list(BufReader::new(file), top, &opt)?;
+            let mut targets = read_list(BufReader::new(file), top, &opt)?;
+            targets.retain(|t| t.rank > after);
             if targets.is_empty() {
                 bail!("{} has no entries", list.display());
             }
@@ -288,7 +299,7 @@ fn run(cli: Cli) -> Result<()> {
                 tls_timeout: Duration::from_secs(8),
             });
             let runtime = tokio::runtime::Runtime::new()?;
-            let settings = Run { list: list_id, top, vantage, asn_table: asn_id, concurrency };
+            let settings = Run { list: list_id, top, first_rank: after + 1, vantage, asn_table: asn_id, concurrency };
             let m = runtime.block_on(blastmap_collect::run(collector, targets, settings, &out))?;
             out!(
                 "snapshot {}: {} sites, {} provider zones, {} with lookup errors",
@@ -473,6 +484,25 @@ fn run(cli: Cli) -> Result<()> {
                     out!("  … {} more (--limit)", d.changes.len() - limit);
                 }
             }
+        }
+        Command::Merge { out: dir, parts } => {
+            let loaded = parts.iter().map(|p| read_snapshot(p)).collect::<Result<Vec<_>>>()?;
+            let (m, obs) = blastmap_core::model::merge(loaded).map_err(anyhow::Error::msg)?;
+            std::fs::create_dir_all(&dir)?;
+            let mut text = String::new();
+            for o in &obs {
+                text.push_str(&serde_json::to_string(o)?);
+                text.push('\n');
+            }
+            std::fs::write(dir.join("observations.jsonl"), text)?;
+            std::fs::write(dir.join("manifest.json"), serde_json::to_string_pretty(&m)? + "\n")?;
+            out!(
+                "merged {} parts: {} sites (ranks 1–{}), {} provider zones",
+                parts.len(),
+                m.sites,
+                m.top,
+                m.provider_zones
+            );
         }
         Command::Reattribute { snapshot, out } => {
             let (mut manifest, mut obs) = read_snapshot(&snapshot)?;

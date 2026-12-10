@@ -20,7 +20,8 @@ optional fields) do not bump the version.
 | `tool_version` | `"0.1.0"` | blastmap version that measured |
 | `started_at`, `finished_at` | `"2026-12-09T09:24:56Z"` | UTC |
 | `list` | `"tranco:GQ5JK"` | input list, by permanent id |
-| `top` | `1000` | entries of the list measured |
+| `top` | `1000` | the last rank measured |
+| `first_rank` | `10001` | the first rank measured; present only for one part of a larger run (`measure --after`), absent (1) otherwise and in merged snapshots |
 | `resolver` | `"doh:https://cloudflare-dns.com/dns-query; doh:https://dns.google/resolve (web front)"` | DNS resolvers; the second and later ones were asked for the web front only |
 | `asn_table` | `"iptoasn:2026-11-01"` | IP-to-AS table and its date |
 | `tls` | `false` | whether certificate issuers were collected |

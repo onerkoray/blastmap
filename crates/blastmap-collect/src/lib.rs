@@ -222,6 +222,7 @@ pub fn unlisted_ns_zones(obs: &[Observation], catalog: &Catalog) -> Vec<String> 
 pub struct Run {
     pub list: String,
     pub top: u32,
+    pub first_rank: u32,
     pub vantage: String,
     pub asn_table: String,
     pub concurrency: usize,
@@ -316,6 +317,7 @@ pub async fn run(collector: Arc<Collector>, targets: Vec<Target>, settings: Run,
         finished_at: now_rfc3339(),
         list: settings.list,
         top: settings.top,
+        first_rank: settings.first_rank,
         resolver: std::iter::once(format!("doh:{}", collector.doh.endpoint()))
             .chain(collector.also.iter().map(|d| format!("doh:{} (web front)", d.endpoint())))
             .collect::<Vec<_>>()

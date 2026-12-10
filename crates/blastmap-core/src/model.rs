@@ -231,8 +231,12 @@ pub struct Manifest {
     pub finished_at: String,
     /// The input list, e.g. `tranco:GQ5JK` (a permanent Tranco list id).
     pub list: String,
-    /// How many entries of the list were measured.
+    /// The last rank measured.
     pub top: u32,
+    /// The first rank measured (1 unless the run was one part of a larger
+    /// one; merged snapshots start at 1 again).
+    #[serde(default = "first_rank", skip_serializing_if = "is_first_rank")]
+    pub first_rank: u32,
     /// DNS resolver used, e.g. `doh:https://cloudflare-dns.com/dns-query`.
     pub resolver: String,
     /// The IP-to-AS table, e.g. `iptoasn:2026-11-01`.
@@ -248,6 +252,66 @@ pub struct Manifest {
     pub sites: u32,
     pub provider_zones: u32,
     pub errors: u32,
+}
+
+fn first_rank() -> u32 {
+    1
+}
+
+fn is_first_rank(r: &u32) -> bool {
+    *r == 1
+}
+
+/// Combines snapshots measured in parts (rank ranges of one list, at the
+/// same time, with the same catalogue) into one. Sites are kept as they are;
+/// provider zones measured by several parts are kept once (the first part's).
+pub fn merge(parts: Vec<(Manifest, Vec<Observation>)>) -> Result<(Manifest, Vec<Observation>), String> {
+    let mut parts = parts;
+    parts.sort_by_key(|(m, _)| m.first_rank);
+    let Some((first, _)) = parts.first() else { return Err("nothing to merge".into()) };
+    let mut m = first.clone();
+    for (p, _) in &parts[1..] {
+        if p.list != m.list || p.catalog != m.catalog || p.schema_version != m.schema_version {
+            return Err(format!(
+                "parts differ in list, catalogue or schema: {} / {} vs {} / {}",
+                m.list, m.catalog, p.list, p.catalog
+            ));
+        }
+    }
+    let mut expected = 1;
+    for (p, _) in &parts {
+        if p.first_rank != expected {
+            return Err(format!("parts do not cover consecutive ranks: expected {expected}, got {}", p.first_rank));
+        }
+        expected = p.top + 1;
+    }
+    m.first_rank = 1;
+    m.top = parts.last().map(|(p, _)| p.top).unwrap_or(m.top);
+    m.started_at = parts.iter().map(|(p, _)| p.started_at.clone()).min().unwrap_or_default();
+    m.finished_at = parts.iter().map(|(p, _)| p.finished_at.clone()).max().unwrap_or_default();
+    m.tls = parts.iter().all(|(p, _)| p.tls);
+    let mut vantages: Vec<String> = parts.iter().map(|(p, _)| p.vantage.clone()).collect();
+    vantages.dedup();
+    m.vantage = vantages.join("; ");
+    let mut sites = Vec::new();
+    let mut zones: std::collections::BTreeMap<Subject, Observation> = std::collections::BTreeMap::new();
+    for (_, obs) in parts {
+        for o in obs {
+            match o.subject {
+                Subject::Site { .. } => sites.push(o),
+                Subject::Provider { .. } => {
+                    zones.entry(o.subject.clone()).or_insert(o);
+                }
+            }
+        }
+    }
+    sites.sort_by(|a, b| a.rank.cmp(&b.rank).then_with(|| a.subject.cmp(&b.subject)));
+    m.sites = sites.len() as u32;
+    m.provider_zones = zones.len() as u32;
+    let mut all = sites;
+    all.extend(zones.into_values());
+    m.errors = all.iter().filter(|o| !o.errors.is_empty()).count() as u32;
+    Ok((m, all))
 }
 
 /// FNV-1a 64-bit hash, used to fingerprint the catalogue in a manifest.

@@ -226,6 +226,7 @@ mod tests {
             finished_at: "f".into(),
             list: "tranco:X".into(),
             top: 4,
+            first_rank: 1,
             resolver: "r".into(),
             asn_table: "a".into(),
             tls: true,
