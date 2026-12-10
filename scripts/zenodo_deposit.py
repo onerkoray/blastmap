@@ -25,6 +25,7 @@ import json
 import os
 import pathlib
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -48,6 +49,10 @@ class Zenodo:
         elif data is not None:
             payload = data
             headers["Content-Type"] = "application/octet-stream"
+            if hasattr(data, "read"):
+                # Stream a file in blocks rather than as one write: a
+                # several-hundred-megabyte write can outlast the timeout.
+                headers["Content-Length"] = str(os.fstat(data.fileno()).st_size)
         req = urllib.request.Request(url, data=payload, method=method, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=600) as r:
@@ -101,9 +106,17 @@ def main():
 
     for path in a.file:
         p = pathlib.Path(path)
-        with p.open("rb") as fh:
-            z.call("PUT", f"{draft['links']['bucket']}/{urllib.parse.quote(p.name)}", data=fh.read())
-        print(f"uploaded {p.name} ({p.stat().st_size} bytes)")
+        for attempt in (1, 2, 3):
+            try:
+                with p.open("rb") as fh:
+                    z.call("PUT", f"{draft['links']['bucket']}/{urllib.parse.quote(p.name)}", data=fh)
+                break
+            except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+                if attempt == 3:
+                    raise
+                print(f"upload of {p.name} failed ({e}); retrying", flush=True)
+                time.sleep(30 * attempt)
+        print(f"uploaded {p.name} ({p.stat().st_size} bytes)", flush=True)
 
     notes = pathlib.Path(a.description_file).read_text(encoding="utf-8")
     related = [{"identifier": u, "relation": "isSupplementTo", "scheme": "url"} for u in a.related]
