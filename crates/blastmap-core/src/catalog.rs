@@ -46,6 +46,12 @@ pub struct Provider {
     /// NS host patterns of its authoritative DNS service.
     #[serde(default)]
     pub dns: Vec<String>,
+    /// SOA mailboxes (RNAME, written as a domain name) that its DNS service
+    /// puts into every zone it serves. They identify the service behind
+    /// name servers named after the customer's own domain ("vanity" name
+    /// servers).
+    #[serde(default)]
+    pub dns_soa: Vec<String>,
     /// CNAME target patterns of its CDN or edge service.
     #[serde(default)]
     pub cdn_cname: Vec<String>,
@@ -83,6 +89,7 @@ pub struct Catalog {
     owner: BTreeMap<String, usize>,
     asn: BTreeMap<u32, (usize, AsnRole)>,
     ca: BTreeMap<String, usize>,
+    soa: BTreeMap<String, usize>,
     fingerprint: String,
 }
 
@@ -101,6 +108,7 @@ impl Catalog {
             owner: BTreeMap::new(),
             asn: BTreeMap::new(),
             ca: BTreeMap::new(),
+            soa: BTreeMap::new(),
             fingerprint: format!("fnv1a:{:016x}", fnv1a(text.as_bytes())),
         };
         let mut patterns: BTreeMap<String, String> = BTreeMap::new();
@@ -131,6 +139,16 @@ impl Catalog {
                 }
                 if let Some(other) = patterns.insert(pat.clone(), p.id.clone()) {
                     return Err(bad(format!("pattern {pat:?} is also listed by {other:?}")));
+                }
+            }
+            for m in &p.dns_soa {
+                if m != &normalise(m) || !m.contains('.') || m.contains(char::is_whitespace) {
+                    return Err(bad(format!(
+                        "SOA mailbox {m:?} must be a lower-case domain name without a trailing dot"
+                    )));
+                }
+                if cat.soa.insert(m.clone(), i).is_some() {
+                    return Err(bad(format!("SOA mailbox {m:?} is listed twice")));
                 }
             }
             for (list, role) in [(&p.cdn_asn, AsnRole::Cdn), (&p.hosting_asn, AsnRole::Hosting)] {
@@ -173,6 +191,12 @@ impl Catalog {
     pub fn dns_provider(&self, ns_host: &str) -> Option<&Provider> {
         let h = normalise(ns_host);
         self.providers.iter().find(|p| p.dns.iter().any(|pat| glob_match(pat, &h)))
+    }
+
+    /// The DNS service that writes this SOA mailbox (`dns.cloudflare.com`,
+    /// with or without a trailing dot) into the zones it serves.
+    pub fn dns_by_soa_mailbox(&self, rname: &str) -> Option<&Provider> {
+        self.soa.get(&normalise(rname)).map(|i| &self.providers[*i])
     }
 
     /// The provider whose CDN a CNAME target belongs to.
@@ -244,6 +268,8 @@ mod tests {
         assert_eq!(c.asn(13335).map(|(p, r)| (p.id.as_str(), r)), Some(("cloudflare", AsnRole::Cdn)));
         assert_eq!(c.asn(16509).map(|(p, r)| (p.id.as_str(), r)), Some(("amazon", AsnRole::Hosting)));
         assert_eq!(c.ca_provider("Let's Encrypt").unwrap().id, "lets-encrypt");
+        assert_eq!(c.dns_by_soa_mailbox("dns.cloudflare.com.").unwrap().id, "cloudflare");
+        assert!(c.dns_by_soa_mailbox("hostmaster.example.com").is_none());
         assert_eq!(c.owner_of("www.youtube.com").unwrap().id, "google");
         assert!(c.zones().iter().any(|(id, z)| id == "amazon" && z == "cloudfront.net"));
         let roles = c.zone_roles();
@@ -261,6 +287,7 @@ mod tests {
         let dup = format!("{}{}", base(""), base(""));
         assert!(Catalog::parse(&dup).unwrap_err().to_string().contains("duplicate id"));
         assert!(Catalog::parse(&base("owns = [\"www.a.com\"]")).is_err());
+        assert!(Catalog::parse(&base("dns_soa = [\"Dns.Example.com.\"]")).is_err());
         assert!(Catalog::parse(&base("dns = [\"NS.A.COM\"]")).is_err());
         assert!(Catalog::parse(&base("hosting_asn = [1]\ncdn_asn = [1]")).is_err());
         assert!(Catalog::parse(&base("colour = \"red\"")).is_err());

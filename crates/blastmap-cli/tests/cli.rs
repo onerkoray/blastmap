@@ -48,6 +48,7 @@ fn write_snapshot(dir: &Path, catalog_fingerprint: &str) {
         finished_at: "2026-12-09T00:01:00Z".into(),
         list: "test".into(),
         top: 5,
+        first_rank: 1,
         resolver: "none".into(),
         asn_table: "none".into(),
         tls: false,
@@ -169,4 +170,40 @@ fn sample_sheet() {
     assert!(csv.contains(",NS kate.ns.cloudflare.com,") || csv.contains("NS "), "{csv}");
     let again = std::fs::read_to_string(&sheet).unwrap();
     assert_eq!(csv, again);
+}
+
+#[test]
+fn merge_parts() {
+    let dir = tempfile::tempdir().unwrap();
+    let (a, b) = (dir.path().join("a"), dir.path().join("b"));
+    for (d, first, top) in [(&a, 1, 3), (&b, 4, 5)] {
+        std::fs::create_dir_all(d).unwrap();
+        write_snapshot(d, Catalog::builtin().fingerprint());
+        // Keep only this part's ranks, and mark the range.
+        let text = std::fs::read_to_string(d.join("observations.jsonl")).unwrap();
+        let kept: String = text
+            .lines()
+            .filter(|l| {
+                let o: blastmap_core::Observation = serde_json::from_str(l).unwrap();
+                o.rank.is_none_or(|r| r >= first && r <= top)
+            })
+            .map(|l| format!("{l}\n"))
+            .collect();
+        std::fs::write(d.join("observations.jsonl"), kept).unwrap();
+        let mut m: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(d.join("manifest.json")).unwrap()).unwrap();
+        m["first_rank"] = first.into();
+        m["top"] = top.into();
+        std::fs::write(d.join("manifest.json"), m.to_string()).unwrap();
+    }
+    let out = dir.path().join("all");
+    let (ok, text, err) =
+        blastmap(&["merge", "--out", out.to_str().unwrap(), b.to_str().unwrap(), a.to_str().unwrap()]);
+    assert!(ok, "{err}");
+    assert_eq!(text, "merged 2 parts: 5 sites (ranks 1–5), 1 provider zones\n");
+    let (ok, text, _) = blastmap(&["radius", out.to_str().unwrap(), "cloudflare"]);
+    assert!(ok && text.starts_with("cloudflare down: 2 of 5 sites fail"), "{text}");
+    // A gap in the ranks is refused.
+    let (ok, _, err) = blastmap(&["merge", "--out", dir.path().join("x").to_str().unwrap(), b.to_str().unwrap()]);
+    assert!(!ok && err.contains("consecutive"), "{err}");
 }

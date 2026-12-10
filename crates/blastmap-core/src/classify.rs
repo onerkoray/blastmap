@@ -18,7 +18,10 @@ use crate::model::{Party, Raw, Service, Subject, Use, soa_domains};
 ///   to its zone (`zone:<registrable domain>`), which the zone's SOA can
 ///   refine: a zone whose SOA names the subject's own domain (or a domain in
 ///   its certificate) is the subject's own, private; a self-hosted zone whose
-///   SOA mailbox belongs to a catalogued provider is that provider.
+///   SOA mailbox belongs to a catalogued provider is that provider. Name
+///   servers inside the site's own domain are self-operated unless the
+///   domain's SOA carries a DNS service's mailbox (`dns_soa` in the
+///   catalogue), as with "vanity" name servers.
 /// * **CDN** — a CNAME target matching a catalogue pattern, or an address in
 ///   an autonomous system the catalogue marks as a CDN or proxy.
 /// * **Hosting** — only when no CDN was found: the autonomous system of each
@@ -53,7 +56,21 @@ pub fn classify(subject: &Subject, raw: &Raw, catalog: &Catalog) -> BTreeMap<Ser
             (p.id.clone(), party(p))
         } else {
             match registrable(&host) {
-                Some(z) if Some(&z) == own_zone.as_ref() => (format!("self:{z}"), Party::Private),
+                Some(z) if Some(&z) == own_zone.as_ref() => {
+                    // Name servers named after the site may still be run by a
+                    // DNS service, which then writes its own SOA mailbox.
+                    let service = raw
+                        .ns_soa
+                        .get(&z)
+                        .and_then(|s| s.split_whitespace().nth(1))
+                        .and_then(|rname| catalog.dns_by_soa_mailbox(rname));
+                    if let Some(p) = service {
+                        add(&mut out, Service::Dns, p.id.clone(), party(p), host.clone());
+                        add(&mut out, Service::Dns, p.id.clone(), party(p), format!("SOA {}", raw.ns_soa[&z]));
+                        continue;
+                    }
+                    (format!("self:{z}"), Party::Private)
+                }
                 Some(z) => {
                     let (mname, rname) = raw.ns_soa.get(&z).map(|s| soa_domains(s)).unwrap_or((None, None));
                     let names_us = [&mname, &rname].into_iter().flatten().any(|d| own_domains.contains(d));
@@ -227,6 +244,17 @@ mod tests {
         let u = classify(&site("shop.cn"), &raw, &c);
         assert_eq!(ids(&u, Service::Dns), [("tencent".to_string(), Party::Third)]);
         assert!(u[&Service::Dns][0].evidence.iter().any(|e| e.starts_with("SOA ")));
+        // Name servers named after the site, run by a DNS service that writes
+        // its own SOA mailbox: that service, as a third party.
+        let mut raw = Raw { ns: vec!["ns10.bigsite.com".into(), "ns11.bigsite.com".into()], ..Raw::default() };
+        raw.ns_soa.insert("bigsite.com".into(), "ns10.bigsite.com. dns.cloudflare.com. 1".into());
+        let u = classify(&site("bigsite.com"), &raw, &c);
+        assert_eq!(ids(&u, Service::Dns), [("cloudflare".to_string(), Party::Third)]);
+        assert_eq!(dependence(&u[&Service::Dns]), Dependence::Critical);
+        // The same names with a mailbox of the site's own: self-operated.
+        raw.ns_soa.insert("bigsite.com".into(), "ns10.bigsite.com. hostmaster.bigsite.com. 1".into());
+        let u = classify(&site("bigsite.com"), &raw, &c);
+        assert_eq!(ids(&u, Service::Dns), [("self:bigsite.com".to_string(), Party::Private)]);
         // A zone merely *hosted* on a provider is not that provider.
         let mut raw = Raw { ns: vec!["ns1.smallhost.net".into()], ..Raw::default() };
         raw.ns_soa.insert("smallhost.net".into(), "kate.ns.cloudflare.com. dns.cloudflare.com. 1".into());

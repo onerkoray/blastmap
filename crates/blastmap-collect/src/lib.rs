@@ -106,6 +106,25 @@ impl Collector {
         }
         raw.ns.sort();
         raw.ns.dedup();
+        // Name servers inside the site's own domain: its SOA says whether a
+        // DNS service runs them under the site's name.
+        if let Some(own) = host::registrable(&domain) {
+            let inside = raw.ns.iter().any(|h| {
+                host::registrable(h).as_ref() == Some(&own)
+                    && self.catalog.dns_provider(h).is_none()
+                    && self.catalog.owner_of(h).is_none()
+            });
+            if inside {
+                match self.doh.query(&own, RType::Soa).await {
+                    Ok(r) => {
+                        if let Some(a) = r.answer.iter().find(|a| a.rtype == RType::Soa as u16) {
+                            raw.ns_soa.insert(own, soa_head(&a.data));
+                        }
+                    }
+                    Err(e) => errors.push(format!("soa: {e:#}")),
+                }
+            }
+        }
 
         // The web front: www.<domain> when it resolves, else the apex.
         for name in [format!("www.{domain}"), domain.clone()] {
@@ -222,6 +241,7 @@ pub fn unlisted_ns_zones(obs: &[Observation], catalog: &Catalog) -> Vec<String> 
 pub struct Run {
     pub list: String,
     pub top: u32,
+    pub first_rank: u32,
     pub vantage: String,
     pub asn_table: String,
     pub concurrency: usize,
@@ -316,6 +336,7 @@ pub async fn run(collector: Arc<Collector>, targets: Vec<Target>, settings: Run,
         finished_at: now_rfc3339(),
         list: settings.list,
         top: settings.top,
+        first_rank: settings.first_rank,
         resolver: std::iter::once(format!("doh:{}", collector.doh.endpoint()))
             .chain(collector.also.iter().map(|d| format!("doh:{} (web front)", d.endpoint())))
             .collect::<Vec<_>>()

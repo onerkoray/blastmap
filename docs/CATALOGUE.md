@@ -19,13 +19,18 @@ code.
   `*.cloudflare.com` would also capture Cloudflare's corporate hosts.
 - **`owns` lists only domains the organisation actually owns**, because it
   decides when a dependency counts as private.
+- **`dns_soa` lists only mailboxes the service writes itself**, into every
+  zone it serves, and that customers cannot choose freely. Give the
+  evidence in the pull request: zones known to be on the service that carry
+  the mailbox. A mailbox an administrator might type for a self-run server
+  (a webmail domain, say) must never appear.
 - **`zones` lists only zones that carry the provider's DNS or CDN
   hostnames.** Other zones are measured but cannot affect the blast radius.
 
 ## Rules the tests enforce
 
 - ids are unique, lower-case `[a-z0-9-]`;
-- each pattern, AS number, issuer organisation and owned domain appears in
+- each pattern, AS number, issuer organisation, SOA mailbox and owned domain appears in
   one entry only;
 - `owns` and `zones` are registrable domains under the ICANN section of the
   Public Suffix List;

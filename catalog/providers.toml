@@ -8,6 +8,9 @@
 #   zones       zones of the provider's own infrastructure; measured in every
 #               snapshot so that dependencies between providers can be followed
 #   dns         NS host patterns of its authoritative DNS service
+#   dns_soa     SOA mailboxes (RNAME as a domain name) its DNS service writes
+#               into every zone it serves; they identify the service behind
+#               name servers named after the customer's own domain
 #   cdn_cname   CNAME target patterns of its CDN / edge service
 #   cdn_asn     autonomous systems that mean "behind this CDN or proxy"
 #   hosting_asn autonomous systems that mean "hosted on this network"
@@ -15,8 +18,8 @@
 #
 # Patterns are lower-case host names in which `*` matches any run of
 # characters, dots included. Domains are registrable domains under the ICANN
-# section of the Public Suffix List. A pattern, an AS number, an issuer and an
-# owned domain may each appear in only one entry; the test suite enforces it.
+# section of the Public Suffix List. A pattern, an AS number, an issuer, an SOA
+# mailbox and an owned domain may each appear in only one entry; the test suite enforces it.
 #
 # `source` is where the entry can be checked. Changes to this file change
 # attribution, so every snapshot records the catalogue's fingerprint.
@@ -31,6 +34,7 @@ source = "https://www.peeringdb.com/asn/13335"
 owns = ["cloudflare.com", "cloudflare.net", "cloudflare-dns.com", "workers.dev", "pages.dev", "foundationdns.com", "foundationdns.net", "foundationdns.org"]
 zones = ["cloudflare.com", "cloudflare.net", "foundationdns.com"]
 dns = ["*.ns.cloudflare.com", "*.foundationdns.com", "*.foundationdns.net", "*.foundationdns.org"]
+dns_soa = ["dns.cloudflare.com"]
 cdn_cname = ["*.cdn.cloudflare.net"]
 cdn_asn = [13335, 209242]
 ca_org = ["Cloudflare, Inc."]
@@ -42,6 +46,7 @@ source = "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/route-53-con
 owns = ["amazon.com", "amazonaws.com", "cloudfront.net", "amazontrust.com", "a2z.com", "media-amazon.com", "primevideo.com", "twitch.tv"]
 zones = ["cloudfront.net", "amazonaws.com", "amazontrust.com"]
 dns = ["ns-*.awsdns-*"]
+dns_soa = ["awsdns-hostmaster.amazon.com"]
 cdn_cname = ["*.cloudfront.net"]
 hosting_asn = [16509, 14618]
 ca_org = ["Amazon"]
@@ -64,6 +69,7 @@ source = "https://learn.microsoft.com/azure/dns/dns-delegate-domain-azure-dns"
 owns = ["microsoft.com", "live.com", "office.com", "bing.com", "msn.com", "linkedin.com", "azure.com", "windows.net", "azureedge.net", "azurefd.net", "azure-dns.com", "azure-dns.net", "azure-dns.org", "azure-dns.info", "skype.com", "xbox.com", "outlook.com", "microsoftonline.com", "sharepoint.com", "t-msedge.net"]
 zones = ["azure-dns.com", "azureedge.net", "azurefd.net"]
 dns = ["ns*-*.azure-dns.com", "ns*-*.azure-dns.net", "ns*-*.azure-dns.org", "ns*-*.azure-dns.info"]
+dns_soa = ["azuredns-hostmaster.microsoft.com"]
 cdn_cname = ["*.azureedge.net", "*.azurefd.net", "*.t-msedge.net"]
 hosting_asn = [8075]
 ca_org = ["Microsoft Corporation"]
@@ -151,6 +157,7 @@ source = "https://ns1.com/"
 owns = ["nsone.net", "ns1.com"]
 zones = ["nsone.net"]
 dns = ["*.nsone.net"]
+dns_soa = ["hostmaster.nsone.net"]
 
 [[provider]]
 id = "ultradns"
@@ -159,6 +166,7 @@ source = "https://www.digicert.com/dns"
 owns = ["ultradns.net", "ultradns.com", "ultradns.org", "ultradns.biz", "ultradns.info", "ultradns.co.uk"]
 zones = ["ultradns.net"]
 dns = ["*.ultradns.net", "*.ultradns.com", "*.ultradns.org", "*.ultradns.biz", "*.ultradns.info", "*.ultradns.co.uk"]
+dns_soa = ["domains.vercara.com"]
 
 [[provider]]
 id = "godaddy"

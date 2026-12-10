@@ -11,7 +11,8 @@ Internet-wide scanning (ZMap, USENIX Security 2013).
 
 | To | What | How much |
 |---|---|---|
-| A public DNS-over-HTTPS resolver (default: Cloudflare) | standard `NS`, `SOA`, `A` and `AAAA` queries | 3–5 queries per site and 2 per name-server zone, capped at 40 per second across the whole run by default |
+| A public DNS-over-HTTPS resolver (default: Cloudflare) | standard `NS`, `SOA`, `A` and `AAAA` queries | 3–6 queries per site and 2 per name-server zone, capped at 40 per second across the whole run by default |
+| (large runs) the same resolvers | the same queries, from up to four parts measured side by side | at most 4 × 40 = 160 per second per resolver, for about an hour; run occasionally, by hand |
 | The site's own server, only with `--tls` | one TLS handshake to port 443 with the site's name as SNI, then the connection is closed | one connection per site per snapshot |
 
 blastmap does **not** send HTTP requests, follow links, load pages, scan
