@@ -12,7 +12,7 @@
 ## v0.2 — first public dataset
 
 - [x] Weekly scheduled measurement (top 10,000, with TLS, two resolvers) published as releases `snapshot-YYYY-MM-DD`, with the change since the previous one; the explorer rebuilds on each
-- [ ] A DOI for each release (Zenodo)
+- [x] A DOI for each release (Zenodo dataset record [10.5281/zenodo.25034197](https://doi.org/10.5281/zenodo.25034197))
 - [x] Ownership inference from SOA records and certificate SANs (fewer false "third parties")
 - [x] Unlisted name-server zones measured as providers, so their own DNS dependencies cascade
 - [x] First comparison with Kashaf et al. (IMC 2020) and Internet Society Pulse, and an attribution review sheet ([docs/VALIDATION.md](docs/VALIDATION.md))

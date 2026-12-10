@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Deposits a release's data files on Zenodo as a new version of one dataset.
+"""Deposits a release's files on Zenodo as a new version of one record.
 
-GitHub's Zenodo integration archives a release's *source code*; the data
-files attached to the release (a snapshot, a database) need a dataset
-record of their own. This script keeps one Zenodo dataset per project,
-found by its exact title, and adds each release as a new version:
+The project's releases are of two kinds: data releases (a snapshot, a
+database) and software releases (`v*` tags). Each kind has one Zenodo
+record, found by its exact title, and every release becomes a new version
+of it: a dataset for the data, a software record (`--upload-type software`)
+for the source archive. Zenodo's own GitHub integration is not used,
+because it archives every GitHub release as software, data releases
+included.
 
     ZENODO_TOKEN=… scripts/zenodo_deposit.py --title "…" --version 2026-12-09 \\
         --description-file notes.md --license cc-by-4.0 --keyword dns \\
@@ -22,6 +25,7 @@ import json
 import os
 import pathlib
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -45,6 +49,10 @@ class Zenodo:
         elif data is not None:
             payload = data
             headers["Content-Type"] = "application/octet-stream"
+            if hasattr(data, "read"):
+                # Stream a file in blocks rather than as one write: a
+                # several-hundred-megabyte write can outlast the timeout.
+                headers["Content-Length"] = str(os.fstat(data.fileno()).st_size)
         req = urllib.request.Request(url, data=payload, method=method, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=600) as r:
@@ -71,6 +79,7 @@ def main():
     ap.add_argument("--related", action="append", default=[], help="URL this dataset supplements")
     ap.add_argument("--derived-from", action="append", default=[], help="URL this dataset is derived from")
     ap.add_argument("--file", action="append", required=True)
+    ap.add_argument("--upload-type", choices=["dataset", "software"], default="dataset")
     ap.add_argument("--publish", action="store_true")
     a = ap.parse_args()
 
@@ -83,7 +92,7 @@ def main():
     existing = find(z, a.title)
     if existing is None:
         draft = z.call("POST", "/api/deposit/depositions", body={})
-        print("creating the dataset record")
+        print(f"creating the {a.upload_type} record")
     elif existing.get("submitted"):
         newv = z.call("POST", f"/api/deposit/depositions/{existing['id']}/actions/newversion")
         draft = z.call("GET", newv["links"]["latest_draft"])
@@ -97,16 +106,24 @@ def main():
 
     for path in a.file:
         p = pathlib.Path(path)
-        with p.open("rb") as fh:
-            z.call("PUT", f"{draft['links']['bucket']}/{urllib.parse.quote(p.name)}", data=fh.read())
-        print(f"uploaded {p.name} ({p.stat().st_size} bytes)")
+        for attempt in (1, 2, 3):
+            try:
+                with p.open("rb") as fh:
+                    z.call("PUT", f"{draft['links']['bucket']}/{urllib.parse.quote(p.name)}", data=fh)
+                break
+            except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+                if attempt == 3:
+                    raise
+                print(f"upload of {p.name} failed ({e}); retrying", flush=True)
+                time.sleep(30 * attempt)
+        print(f"uploaded {p.name} ({p.stat().st_size} bytes)", flush=True)
 
     notes = pathlib.Path(a.description_file).read_text(encoding="utf-8")
     related = [{"identifier": u, "relation": "isSupplementTo", "scheme": "url"} for u in a.related]
     related += [{"identifier": u, "relation": "isDerivedFrom", "scheme": "url"} for u in a.derived_from]
     meta = {
         "metadata": {
-            "upload_type": "dataset",
+            "upload_type": a.upload_type,
             "title": a.title,
             "creators": [CREATOR],
             "description": f"<pre>{html.escape(notes)}</pre>",

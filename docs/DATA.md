@@ -66,9 +66,17 @@ directory layout), its SHA-256 checksum and, in the release notes, the
 change since the previous release (`blastmap diff`).
 
 Each release is also deposited on Zenodo as a new version of one dataset
-record ("blastmap: weekly snapshots of …"), which gives every snapshot a
-DOI; the release's source code gets its own DOI through Zenodo's GitHub
-integration.
+record, which gives every snapshot a DOI:
+
+- weekly snapshots: [10.5281/zenodo.25034197](https://doi.org/10.5281/zenodo.25034197)
+  (all versions; `snapshot-2026-12-09` is
+  [10.5281/zenodo.25034198](https://doi.org/10.5281/zenodo.25034198));
+- large snapshots (`large-YYYY-MM-DD`, top 100,000, occasional): a record
+  of their own, "blastmap: large snapshots (top 100,000) of …".
+
+Software releases (`v*` tags) are archived as a separate software record by
+`.github/workflows/software.yml`. Zenodo's GitHub integration is not used,
+because it would archive every data release as a software version.
 
 Published snapshots are released under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Please cite the
