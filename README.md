@@ -140,8 +140,10 @@ top 100,000.
 
 - **Snapshots** are JSON Lines with a manifest that names the input list,
   resolver, AS table, catalogue fingerprint and vantage point
-  ([docs/DATA.md](docs/DATA.md)). Published snapshots will be licensed
-  CC BY 4.0, with a DOI for each release.
+  ([docs/DATA.md](docs/DATA.md)). Published snapshots are licensed
+  CC BY 4.0 and archived on Zenodo with a DOI for each release
+  ([10.5281/zenodo.25034197](https://doi.org/10.5281/zenodo.25034197), all
+  versions).
 - **Measurement ethics.** blastmap asks a public resolver for records that
   are already public. With `--tls` it also opens one TLS handshake per site
   and sends no HTTP request. It collects no personal data, respects an

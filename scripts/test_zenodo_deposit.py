@@ -113,6 +113,13 @@ def main():
         d2 = STATE["deps"][2]
         assert [f["filename"] for f in d2["files"]] == ["snap.tar.gz"] and d2["files"][0]["id"] == "f12"
         assert not d2["submitted"]
+        # Source code goes to a software record of its own.
+        src = pathlib.Path(tmp, "blastmap-v0.2.0.zip"); src.write_bytes(b"z" * 5)
+        out = run(server, "--title", "blastmap source", "--description-file", str(notes), "--license", "apache-2.0",
+                  "--upload-type", "software", "--file", str(src), "--version", "v0.2.0")
+        assert "creating the software record" in out, out
+        d3 = STATE["deps"][max(STATE["deps"])]
+        assert d3["metadata"]["upload_type"] == "software" and d3["metadata"]["title"] == "blastmap source"
         # An unpublished draft is reused, not duplicated.
         out = run(server, *common, "--version", "2026-12-16", "--publish")
         assert "reusing unpublished draft 2" in out and "10.5281/zenodo.1002" in out, out

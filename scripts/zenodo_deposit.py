@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Deposits a release's data files on Zenodo as a new version of one dataset.
+"""Deposits a release's files on Zenodo as a new version of one record.
 
-GitHub's Zenodo integration archives a release's *source code*; the data
-files attached to the release (a snapshot, a database) need a dataset
-record of their own. This script keeps one Zenodo dataset per project,
-found by its exact title, and adds each release as a new version:
+The project's releases are of two kinds: data releases (a snapshot, a
+database) and software releases (`v*` tags). Each kind has one Zenodo
+record, found by its exact title, and every release becomes a new version
+of it: a dataset for the data, a software record (`--upload-type software`)
+for the source archive. Zenodo's own GitHub integration is not used,
+because it archives every GitHub release as software, data releases
+included.
 
     ZENODO_TOKEN=… scripts/zenodo_deposit.py --title "…" --version 2026-12-09 \\
         --description-file notes.md --license cc-by-4.0 --keyword dns \\
@@ -71,6 +74,7 @@ def main():
     ap.add_argument("--related", action="append", default=[], help="URL this dataset supplements")
     ap.add_argument("--derived-from", action="append", default=[], help="URL this dataset is derived from")
     ap.add_argument("--file", action="append", required=True)
+    ap.add_argument("--upload-type", choices=["dataset", "software"], default="dataset")
     ap.add_argument("--publish", action="store_true")
     a = ap.parse_args()
 
@@ -83,7 +87,7 @@ def main():
     existing = find(z, a.title)
     if existing is None:
         draft = z.call("POST", "/api/deposit/depositions", body={})
-        print("creating the dataset record")
+        print(f"creating the {a.upload_type} record")
     elif existing.get("submitted"):
         newv = z.call("POST", f"/api/deposit/depositions/{existing['id']}/actions/newversion")
         draft = z.call("GET", newv["links"]["latest_draft"])
@@ -106,7 +110,7 @@ def main():
     related += [{"identifier": u, "relation": "isDerivedFrom", "scheme": "url"} for u in a.derived_from]
     meta = {
         "metadata": {
-            "upload_type": "dataset",
+            "upload_type": a.upload_type,
             "title": a.title,
             "creators": [CREATOR],
             "description": f"<pre>{html.escape(notes)}</pre>",
