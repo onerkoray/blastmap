@@ -42,6 +42,7 @@ For every subject (site or provider zone):
 | Origin AS | longest-prefix lookup of each address in an [iptoasn](https://iptoasn.com) table | the table's date is in the manifest |
 | Certificate | with `--tls`: a TLS handshake to `web_name:443` with SNI, reading the issuer organisation (O=) and the registrable domains of the subject alternative names of the leaf certificate | no HTTP request; certificate not validated (§6 of [ETHICS.md](ETHICS.md)) |
 | Name-server zone SOA | `SOA` of each zone in §1's second list, copied into the site's record as `ns_soa` | |
+| Own-zone SOA | when some NS host lies inside the site's own registrable domain and matches no catalogue pattern: `SOA` of that domain, also in `ns_soa` | one extra query for those sites |
 
 DNS is resolved through a public DNS-over-HTTPS resolver (JSON form), by
 default Cloudflare's `https://cloudflare-dns.com/dns-query`. With
@@ -84,7 +85,11 @@ Rules, applied per subject:
 1. **DNS.** Each NS host is matched against `dns` patterns. If no pattern
    matches, the NS host's registrable domain is looked up in `owns`. If it
    is still unmatched and lies inside the subject's own registrable domain,
-   it is self-operated (`self:<domain>`). Otherwise it is attributed to its
+   it is self-operated (`self:<domain>`), unless the domain's SOA mailbox is
+   one a DNS service writes into every zone it serves (`dns_soa`): then the
+   name servers are that service's, under the site's name ("vanity" name
+   servers; `ns10.pinterest.com` with mailbox `dns.cloudflare.com` is
+   Cloudflare, a third party). Otherwise it is attributed to its
    zone (`zone:<registrable domain>`), and the zone's SOA decides the party:
    - if the SOA's primary server (`mname`) or responsible mailbox (`rname`)
      is in the subject's own domain, a domain on its certificate, or a
