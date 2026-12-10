@@ -4,6 +4,7 @@
 
 ### Added
 
+- docs/VALIDATION.md: the top-100K comparison with Kashaf et al. and where the DNS gap with Internet Society Pulse comes from (market definition, and which sites are the top 1,000); `validation/dns_market.py` recomputes it.
 - Vanity name servers: when a site's name servers sit in its own domain, its SOA is read, and a mailbox that a DNS service writes into every zone it serves (`dns_soa` in the catalogue: Cloudflare, Route 53, Azure DNS, NS1, UltraDNS) attributes them to that service instead of `self:`. In the first snapshot `pinterest.com`, `hostinger.com` and `nokia.com` (name servers in Cloudflare's address space) were counted as self-operated.
 - Large runs in parts: `measure --after N` measures ranks N+1 to `--top`, and `blastmap merge` combines consecutive parts of one list into one snapshot (provider zones kept once). The `Measure (large)` workflow measures the top 100,000 in ten parts, four at a time, and can publish a `large-YYYY-MM-DD` release.
 - `--ranked N` on `concentration` and `report`; `blastmap sample`, a reproducible 200-row attribution review sheet; docs/VALIDATION.md compares the first snapshot with Kashaf et al. (2020) and Internet Society Pulse, including where they disagree.

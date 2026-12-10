@@ -16,7 +16,10 @@
 - [x] Ownership inference from SOA records and certificate SANs (fewer false "third parties")
 - [x] Unlisted name-server zones measured as providers, so their own DNS dependencies cascade
 - [x] First comparison with Kashaf et al. (IMC 2020) and Internet Society Pulse, and an attribution review sheet ([docs/VALIDATION.md](docs/VALIDATION.md))
-- [ ] Review the sheet; a top-100K run for a like-for-like comparison; explain the DNS HHI gap with Pulse
+- [x] A top-100K run (`large-2026-12-10`, measured in parts and merged) compared with Kashaf et al.; the DNS HHI gap with Pulse explained
+- [x] Vanity name servers attributed to the DNS service behind them (own-domain SOA)
+- [ ] Review the attribution sheet
+- [ ] CDN detection comparable with Kashaf et al.: CNAMEs of a landing page's own-domain resources
 - [ ] CA infrastructure: OCSP and CRL hosts and their DNS
 - [x] Web-front lookups through a second resolver, so CDNs steered per resolver count as redundant
 - [ ] Repeated lookups over time, for steering that changes by the minute
@@ -31,6 +34,7 @@
 
 ## Later
 
-- [ ] Top 100,000 and per-country lists
+- [ ] Per-country lists
+- [ ] A top-100K snapshot each quarter
 - [ ] Third-party scripts and APIs loaded by pages
 - [ ] A short paper describing the dataset
