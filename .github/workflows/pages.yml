@@ -68,7 +68,7 @@ jobs:
         id: package
         run: |
           mkdir -p site
-          cp -r web/index.html web/style.css web/app.js web/theme.js web/fonts web/data web/pkg site/
+          cp -r web/index.html web/kit.css web/favicon.svg web/favicon.ico web/favicon-96.png web/apple-touch-icon.png web/og.png web/style.css web/app.js web/theme.js web/fonts web/data web/pkg site/
           echo "name=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v5
         with:
