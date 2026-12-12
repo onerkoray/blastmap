@@ -1,7 +1,6 @@
 # Security policy
 
-Report vulnerabilities in blastmap's code privately through GitHub's
-"Report a vulnerability" (Security tab), or to iletisim@korayoner.dev.
+Report vulnerabilities in blastmap's code privately to [iletisim@korayoner.dev](mailto:iletisim@korayoner.dev).
 Please do not open public issues for them. You will get an answer within
 14 days.
 

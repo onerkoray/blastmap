@@ -1,10 +1,11 @@
 cff-version: 1.2.0
-message: "If you use blastmap or its snapshots, please cite it as below."
+message: "Cite the software here. For measurements, cite the exact dataset version from the appropriate weekly or top-100,000 series."
 title: "blastmap: an open, versioned map of the web's DNS, CDN, hosting and certificate dependencies"
 type: software
 authors:
   - family-names: "Öner"
     given-names: "Koray"
+    orcid: "https://orcid.org/0009-0005-8730-3577"
 repository-code: "https://github.com/onerkoray/blastmap"
 license: Apache-2.0
 version: 0.1.0
@@ -44,3 +45,25 @@ references:
     conference:
       name: "Network and Distributed System Security Symposium (NDSS)"
     year: 2019
+  - type: data
+    title: "blastmap: weekly snapshots of the web's DNS, CDN, hosting and certificate dependencies"
+    authors:
+      - family-names: "Öner"
+        given-names: "Koray"
+        orcid: "https://orcid.org/0009-0005-8730-3577"
+    doi: "10.5281/zenodo.25034198"
+    version: "2026-12-09"
+    year: 2026
+    url: "https://doi.org/10.5281/zenodo.25034197"
+    notes: "The DOI identifies this dataset version. The URL points to all versions of this series. CC BY 4.0."
+  - type: data
+    title: "blastmap: large snapshots (top 100,000) of the web's DNS, CDN, hosting and certificate dependencies"
+    authors:
+      - family-names: "Öner"
+        given-names: "Koray"
+        orcid: "https://orcid.org/0009-0005-8730-3577"
+    doi: "10.5281/zenodo.25034688"
+    version: "2026-12-10"
+    year: 2026
+    url: "https://doi.org/10.5281/zenodo.25034687"
+    notes: "The DOI identifies this dataset version. The URL points to all versions of this series. CC BY 4.0."
