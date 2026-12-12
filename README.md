@@ -3,6 +3,8 @@
 <!-- project-logo -->
 <img src="brand/logo.svg" alt="blastmap logo" width="72">
 
+[![blastmap on crates.io](https://img.shields.io/crates/v/blastmap)](https://crates.io/crates/blastmap)
+
 **An open, versioned map of which DNS, CDN, hosting and certificate providers
 the web depends on, and of which sites fail when one of those providers goes
 down.**
@@ -115,8 +117,13 @@ The full rules, their sources and their known limitations are in
 ## Quick start
 
 ```sh
-cargo install --git https://github.com/onerkoray/blastmap blastmap
+cargo install --locked blastmap --version 0.1.0
+blastmap --version
+```
 
+Run the example from the repository root so the scripts and data paths resolve.
+
+```sh
 # Inputs: a Tranco list (by permanent id) and an iptoasn table.
 scripts/fetch-inputs.sh data/            # prints the list id it fetched
 
