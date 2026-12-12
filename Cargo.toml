@@ -9,7 +9,7 @@ rust-version = "1.89"
 license = "Apache-2.0"
 authors = ["Koray Öner"]
 repository = "https://github.com/onerkoray/blastmap"
-homepage = "https://github.com/onerkoray/blastmap"
+homepage = "https://blastmap.korayoner.dev/"
 keywords = ["dns", "cdn", "internet-measurement", "resilience", "dependency-graph"]
 categories = ["command-line-utilities", "network-programming", "science"]
 

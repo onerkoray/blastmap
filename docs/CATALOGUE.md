@@ -1,6 +1,6 @@
 # Contributing to the provider catalogue
 
-[`catalog/providers.toml`](../catalog/providers.toml) decides which
+[`crates/blastmap-core/catalog/providers.toml`](../crates/blastmap-core/catalog/providers.toml) decides which
 organisation a name server, CNAME target, network or certificate issuer
 belongs to. Changing it changes every result, so changes are reviewed like
 code.
@@ -38,7 +38,7 @@ code.
 
 ## Proposing a change
 
-1. Edit `catalog/providers.toml`.
+1. Edit `crates/blastmap-core/catalog/providers.toml`.
 2. Run `cargo test -p blastmap-core` and `blastmap catalog`.
 3. If you have a snapshot, run `blastmap reattribute <snapshot> --out /tmp/new`
    and include in the pull request how the change moves the numbers

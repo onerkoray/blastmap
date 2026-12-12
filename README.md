@@ -100,7 +100,7 @@ ranked list ──► collector ──► raw records ──► attribution ─�
    its TLS certificate. Then, for every zone those name servers live in
    (catalogued or not) and every catalogued provider zone: its own NS set
    and SOA, so that dependencies *between* providers are measured too.
-2. **Attribute.** A reviewed [provider catalogue](catalog/providers.toml)
+2. **Attribute.** A reviewed [provider catalogue](crates/blastmap-core/catalog/providers.toml)
    maps NS patterns, CNAME patterns, AS numbers and certificate issuers to
    organisations, and records who owns what. Attribution is pure and
    deterministic: raw records are kept, so `blastmap reattribute` re-reads
@@ -165,7 +165,7 @@ top 100,000.
 | `crates/blastmap-collect` | DNS over HTTPS, IP-to-AS table, TLS issuer, measurement runs |
 | `crates/blastmap-cli` | the `blastmap` command |
 | `crates/blastmap-wasm`, `web/` | the browser explorer |
-| `catalog/providers.toml` | the provider catalogue ([how to contribute](docs/CATALOGUE.md)) |
+| `crates/blastmap-core/catalog/providers.toml` | the provider catalogue ([how to contribute](docs/CATALOGUE.md)) |
 | `docs/` | methodology, ethics, data format, architecture |
 
 ## Licence

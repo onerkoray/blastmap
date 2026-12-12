@@ -17,7 +17,7 @@ use crate::model::{Service, fnv1a};
 pub type ZoneRoles = BTreeMap<String, BTreeSet<Service>>;
 
 /// The catalogue shipped with this version.
-pub const BUILTIN: &str = include_str!("../../../catalog/providers.toml");
+pub const BUILTIN: &str = include_str!("../catalog/providers.toml");
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]

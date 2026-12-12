@@ -63,7 +63,7 @@ machine that runs blastmap. A snapshot describes the web as seen from its
 
 ## 3. Attribution
 
-The [provider catalogue](../catalog/providers.toml) is reviewed data. Each
+The [provider catalogue](../crates/blastmap-core/catalog/providers.toml) is reviewed data. Each
 entry is one organisation with:
 
 - `owns`: registrable domains it owns;
