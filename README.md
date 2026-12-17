@@ -164,6 +164,8 @@ top 100,000.
   Modern Web Services: Have We Learned from the Mirai-Dyn Incident?* (IMC
   2020), and on the Tranco list (Le Pochat et al., NDSS 2019).
 
+Source code · Software Heritage [`swh:1:rev:f6a1517ff56ea69f214f6f3db86c0f559c69a230`](https://archive.softwareheritage.org/swh:1:rev:f6a1517ff56ea69f214f6f3db86c0f559c69a230/)
+
 ## Project layout
 
 | Path | What |
