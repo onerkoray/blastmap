@@ -34,7 +34,7 @@ jobs:
       parts: ${{ steps.parts.outputs.parts }}
       day: ${{ steps.parts.outputs.day }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: Inputs
@@ -49,7 +49,7 @@ jobs:
           [ "$PARTS" -ge 1 ] && [ "$PARTS" -le 100 ] || { echo "parts must be 1–100" >&2; exit 1; }
           echo "parts=$(python3 -c "import json,sys;print(json.dumps(list(range(int(sys.argv[1])))))" "$PARTS")" >> "$GITHUB_OUTPUT"
           echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: inputs
           path: data/
@@ -65,13 +65,13 @@ jobs:
       matrix:
         part: ${{ fromJSON(needs.prepare.outputs.parts) }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: cargo +stable build --locked --release -p blastmap
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: inputs
           path: data
@@ -86,7 +86,7 @@ jobs:
             --after "$after" --top $((after + 10000)) --asn data/ip2asn-combined.tsv.gz --asn-id "$ASN_ID" \
             --also-resolver https://dns.google/resolve \
             --out "part-$PART" --tls --vantage "GitHub Actions, ubuntu-24.04"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: part-${{ matrix.part }}
           path: part-${{ matrix.part }}/
@@ -102,13 +102,13 @@ jobs:
       DAY: ${{ needs.prepare.outputs.day }}
       PUBLISH: ${{ inputs.publish }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: cargo +stable build --locked --release -p blastmap
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           pattern: part-*
           path: parts
@@ -128,7 +128,7 @@ jobs:
           tar -czf "$s.tar.gz" "$s"
           sha256sum "$s.tar.gz" > "$s.tar.gz.sha256"
           echo "top=$top" >> "$GITHUB_ENV"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: large-${{ needs.prepare.outputs.day }}
           path: |

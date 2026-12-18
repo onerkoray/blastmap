@@ -26,10 +26,10 @@ jobs:
       artifact: ${{ steps.package.outputs.name }}
       enabled: ${{ steps.pages.outputs.enabled }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
       - name: Build WebAssembly
@@ -70,7 +70,7 @@ jobs:
           mkdir -p site
           cp -r web/index.html web/robots.txt web/sitemap.xml web/kit.css web/favicon.svg web/favicon.ico web/favicon-96.png web/apple-touch-icon.png web/og.png web/style.css web/app.js web/theme.js web/fonts web/data web/pkg site/
           echo "name=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           name: ${{ steps.package.outputs.name }}
           path: site
@@ -102,6 +102,6 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
         with:
           artifact_name: ${{ needs.build.outputs.artifact }}
