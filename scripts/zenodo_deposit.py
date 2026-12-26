@@ -98,8 +98,13 @@ def main():
         draft = z.call("GET", newv["links"]["latest_draft"])
         print(f"new version of record {existing['id']}")
     else:
-        draft = existing
+        draft = z.call("GET", f"/api/deposit/depositions/{existing['id']}")
         print(f"reusing unpublished draft {draft['id']}")
+    # List responses can omit upload links. Validate the detailed record
+    # before deleting anything, including files inherited from a release.
+    bucket = draft.get("links", {}).get("bucket")
+    if draft.get("submitted") is not False or not bucket or not bucket.startswith(z.base + "/"):
+        raise SystemExit("No writable Zenodo draft bucket; files left untouched.")
     # A new version starts with the previous version's files: replace them.
     for f in draft.get("files", []):
         z.call("DELETE", f"/api/deposit/depositions/{draft['id']}/files/{f['id']}")
@@ -109,7 +114,7 @@ def main():
         for attempt in (1, 2, 3):
             try:
                 with p.open("rb") as fh:
-                    z.call("PUT", f"{draft['links']['bucket']}/{urllib.parse.quote(p.name)}", data=fh)
+                    z.call("PUT", f"{bucket}/{urllib.parse.quote(p.name)}", data=fh)
                 break
             except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
                 if attempt == 3:
