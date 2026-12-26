@@ -42,7 +42,7 @@ class Fake(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         assert self.headers["Authorization"] == "Bearer t"
         if self.path.startswith("/api/deposit/depositions?"):
-            return self.reply(200, [self.dep(d) for d in STATE["deps"].values()][::-1])
+            return self.reply(200, [{**d, "links": {}} for d in STATE["deps"].values()][::-1])
         i = int(self.path.rsplit("/", 1)[1])
         return self.reply(200, self.dep(STATE["deps"][i]))
 
