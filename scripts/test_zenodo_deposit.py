@@ -8,6 +8,9 @@ import subprocess
 import sys
 import tempfile
 import threading
+from unittest.mock import patch
+
+import zenodo_deposit as deposit
 
 HERE = pathlib.Path(__file__).resolve().parent
 STATE = {"deps": {}, "next": 1, "log": []}
@@ -79,7 +82,12 @@ class Fake(http.server.BaseHTTPRequestHandler):
         STATE["log"].append(("DELETE", self.path))
         parts = self.path.split("/")
         d = STATE["deps"][int(parts[4])]
+        mode = STATE.pop("timeout", None)
+        if mode == "before":
+            return self.reply(504, {})
         d["files"] = [f for f in d["files"] if f["id"] != parts[6]]
+        if mode == "after":
+            return self.reply(504, {})
         self.send_response(204)
         self.end_headers()
 
@@ -123,6 +131,27 @@ def main():
         # An unpublished draft is reused, not duplicated.
         out = run(server, *common, "--version", "2026-12-16", "--publish")
         assert "reusing unpublished draft 2" in out and "10.5281/zenodo.1002" in out, out
+        z = deposit.Zenodo(f"http://127.0.0.1:{server.server_port}", "t")
+        path = "/api/deposit/depositions/3"
+        with patch.object(deposit.time, "sleep"):
+            for mode, calls in (("before", 2), ("after", 1)):
+                d3["files"] = [{"id": "old"}, {"id": "other"}]
+                STATE["timeout"] = mode
+                STATE["log"].clear()
+                deposit.remove_file(z, z.call("GET", path), "old")
+                assert STATE["log"] == [("DELETE", path + "/files/old")] * calls
+                assert d3["files"] == [{"id": "other"}]
+            draft = z.call("GET", path)
+            d3["submitted"] = True
+            STATE["timeout"] = "before"
+            STATE["log"].clear()
+            try:
+                deposit.remove_file(z, draft, "other")
+            except SystemExit as exc:
+                assert "Cannot confirm" in str(exc)
+            else:
+                raise AssertionError("continued on a submitted record")
+            assert len(STATE["log"]) == 1
     server.shutdown()
     print("zenodo_deposit: ok")
 

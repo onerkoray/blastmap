@@ -53,13 +53,49 @@ class Zenodo:
                 # Stream a file in blocks rather than as one write: a
                 # several-hundred-megabyte write can outlast the timeout.
                 headers["Content-Length"] = str(os.fstat(data.fileno()).st_size)
-        req = urllib.request.Request(url, data=payload, method=method, headers=headers)
+        attempts = 3 if method in {"GET", "PUT"} else 1
+        for attempt in range(1, attempts + 1):
+            if attempt > 1 and hasattr(payload, "read"):
+                payload.seek(0)
+            req = urllib.request.Request(url, data=payload, method=method, headers=headers)
+            try:
+                with urllib.request.urlopen(req, timeout=600) as r:
+                    return json.loads(r.read().decode() or "null")
+            except urllib.error.HTTPError as e:
+                e.close()
+                if e.code not in {408, 429, 500, 502, 503, 504}:
+                    raise SystemExit(f"Zenodo {method} failed (HTTP {e.code})") from None
+                reason = f"HTTP {e.code}"
+            except (urllib.error.URLError, TimeoutError, ConnectionError):
+                reason = "connection error"
+            if attempt == attempts:
+                raise TemporaryFailure(f"Zenodo {method} failed ({reason})")
+            time.sleep(30 * attempt)
+
+
+class TemporaryFailure(SystemExit):
+    """The server may already have completed the operation."""
+
+
+def remove_file(z, draft, file_id):
+    path = f"/api/deposit/depositions/{draft['id']}"
+    for attempt in range(1, 4):
         try:
-            with urllib.request.urlopen(req, timeout=600) as r:
-                text = r.read().decode() or "null"
-                return json.loads(text)
-        except urllib.error.HTTPError as e:
-            raise SystemExit(f"Zenodo {method} {url}: HTTP {e.code}: {e.read().decode()[:500]}")
+            z.call("DELETE", f"{path}/files/{file_id}")
+            return
+        except TemporaryFailure:
+            # A 504 can arrive after the deletion has committed. Reconcile
+            # against the same writable draft before repeating the request.
+            current = z.call("GET", path)
+            if (current.get("id") != draft["id"] or current.get("submitted") is not False
+                    or current.get("links", {}).get("bucket") != draft["links"]["bucket"]
+                    or not isinstance(current.get("files"), list)):
+                raise SystemExit("Cannot confirm Zenodo draft state. Stopping.") from None
+            if file_id not in {f["id"] for f in current["files"]}:
+                return
+            if attempt == 3:
+                raise
+            time.sleep(30 * attempt)
 
 
 def find(z, title):
@@ -107,20 +143,12 @@ def main():
         raise SystemExit("No writable Zenodo draft bucket; files left untouched.")
     # A new version starts with the previous version's files: replace them.
     for f in draft.get("files", []):
-        z.call("DELETE", f"/api/deposit/depositions/{draft['id']}/files/{f['id']}")
+        remove_file(z, draft, f["id"])
 
     for path in a.file:
         p = pathlib.Path(path)
-        for attempt in (1, 2, 3):
-            try:
-                with p.open("rb") as fh:
-                    z.call("PUT", f"{bucket}/{urllib.parse.quote(p.name)}", data=fh)
-                break
-            except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
-                if attempt == 3:
-                    raise
-                print(f"upload of {p.name} failed ({e}); retrying", flush=True)
-                time.sleep(30 * attempt)
+        with p.open("rb") as fh:
+            z.call("PUT", f"{bucket}/{urllib.parse.quote(p.name)}", data=fh)
         print(f"uploaded {p.name} ({p.stat().st_size} bytes)", flush=True)
 
     notes = pathlib.Path(a.description_file).read_text(encoding="utf-8")
@@ -145,7 +173,7 @@ def main():
         done = z.call("POST", f"/api/deposit/depositions/{draft['id']}/actions/publish")
         print(f"published: https://doi.org/{done.get('doi')}")
     else:
-        print(f"draft ready for review: {draft['links'].get('html', '')}")
+        print("draft ready for review")
 
 
 if __name__ == "__main__":
