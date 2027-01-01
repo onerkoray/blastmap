@@ -74,6 +74,13 @@ record, which gives every snapshot a DOI:
 - large snapshots (`large-YYYY-MM-DD`, top 100,000, occasional): a record
   of their own, "blastmap: large snapshots (top 100,000) of …".
 
+If the weekly release is already on GitHub and archiving failed, run
+**Measure** with `archive_tag` set to the exact `snapshot-YYYY-MM-DD` tag.
+This path checks both release digests and the checksum file, then verifies
+the Zenodo files. It does not collect data or create a GitHub release.
+Leave `archive_publish` off for draft review. Finish an earlier pending
+version before starting the next week.
+
 Software releases (`v*` tags) are archived as a separate software record by
 `.github/workflows/software.yml`. Zenodo's GitHub integration is not used,
 because it would archive every data release as a software version.

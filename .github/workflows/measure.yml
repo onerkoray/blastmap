@@ -8,11 +8,19 @@ on:
     - cron: "17 3 * * 1"
   workflow_dispatch:
     inputs:
+      archive_tag:
+        description: "Archive an existing weekly release only (snapshot-YYYY-MM-DD). Leave empty for a new measurement."
+        type: string
+        default: ""
+      archive_publish:
+        description: "Publish the recovered Zenodo version permanently (default is draft)"
+        type: boolean
+        default: false
       top:
         description: "How many sites of the Tranco list"
         default: "10000"
       publish:
-        description: "Publish a release (false: keep the snapshot as a workflow artifact only)"
+        description: "Publish a new GitHub release (ignored for archive recovery)"
         type: boolean
         default: true
 
@@ -24,7 +32,40 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  archive:
+    name: Archive an existing release
+    if: github.event_name == 'workflow_dispatch' && inputs.archive_tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ inputs.archive_tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Download the existing release and verify both assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^snapshot-[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > release.json
+          gh release download "$TAG" -p "$TAG.tar.gz" -p "$TAG.tar.gz.sha256"
+          python3 scripts/archive_weekly.py --check "$TAG"
+      - name: Reconcile the weekly version on Zenodo
+        env:
+          ZENODO_TOKEN: ${{ secrets.ZENODO_TOKEN }}
+          PUBLISH_VERSION: ${{ inputs.archive_publish }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$PUBLISH_VERSION" == true ]]; then args+=(--publish); fi
+          python3 scripts/archive_weekly.py "$TAG" "${args[@]}"
+
   measure:
+    if: github.event_name == 'schedule' || inputs.archive_tag == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     permissions:
