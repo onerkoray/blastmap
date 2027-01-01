@@ -98,6 +98,26 @@ the Zenodo files. It does not collect data or create a GitHub release.
 Leave `archive_publish` off for draft review. Finish an earlier pending
 version before starting the next week.
 
+### Checking a publication
+
+[Weekly publication check](https://github.com/onerkoray/blastmap/actions/workflows/publication-check.yml)
+verifies the current Monday's snapshot. It checks GitHub and Zenodo files,
+the SHA-256 checksum, DataCite registration, DOI resolution, the public
+ORCID work, the index, README, live explorer data and citation, project
+directory, research page and BibTeX. A previous snapshot cannot satisfy
+the current week's checks.
+
+Monday's 03:40 and 04:40 UTC reports show progress while the catalogue
+refresh is pending. Full checks run at 06:40, 09:40, 13:40 and 18:40 UTC
+on Monday and Tuesday. A missing or inconsistent result fails a full
+check. Later scheduled runs skip downloads after a successful full check
+that week. Use **Run workflow** to force a fresh check, or run
+`python3 -B scripts/monitor_weekly.py` from the repository root.
+
+The monitor has read-only access. It does not deposit data, edit ORCID
+or trigger another measurement. The run summary contains check results
+only. No observation files or profile responses are uploaded as artifacts.
+
 Software releases (`v*` tags) are archived as a separate software record by
 `.github/workflows/software.yml`. Zenodo's GitHub integration is not used,
 because it would archive every data release as a software version.

@@ -1,0 +1,59 @@
+name: Weekly publication check
+run-name: ${{ github.event.schedule == '40 3,4 * * 1' && 'Weekly publication progress' || 'Verify weekly publication' }}
+
+on:
+  schedule:
+    # UTC. The directory refresh starts at 05:43. Earlier reports are advisory.
+    - cron: '40 3,4 * * 1'
+    - cron: '40 6,9,13,18 * * 1,2'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publication-check.yml'
+      - 'scripts/monitor_weekly.py'
+      - 'scripts/test_monitor_weekly.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: weekly-publication-check
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'onerkoray/blastmap' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Avoid repeat downloads after a verified scheduled check
+        if: github.event_name == 'schedule'
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          monday=$(date -u -d "$(( $(date -u +%u) - 1 )) days ago" +%F)
+          if gh run list --repo "$GITHUB_REPOSITORY" --workflow publication-check.yml \
+              --branch main --event schedule --status success --created ">=$monday" \
+              --json displayTitle --jq '.[].displayTitle' | grep -Fx 'Verify weekly publication'; then
+            echo "verified=true" >> "$GITHUB_OUTPUT"
+            echo "The scheduled check already verified the snapshot for $monday." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: steps.previous.outputs.verified != 'true'
+        with:
+          persist-credentials: false
+      - name: Test the monitor offline
+        if: steps.previous.outputs.verified != 'true'
+        run: python3 -B scripts/test_monitor_weekly.py
+      - name: Check public evidence for this Monday
+        if: steps.previous.outputs.verified != 'true'
+        env:
+          EARLY: ${{ github.event.schedule == '40 3,4 * * 1' }}
+        run: |
+          args=()
+          if [[ "$EARLY" == true ]]; then args+=(--progress); fi
+          python3 -B scripts/monitor_weekly.py "${args[@]}"
