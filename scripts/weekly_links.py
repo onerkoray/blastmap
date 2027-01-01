@@ -130,22 +130,48 @@ def render(index):
     return {"README.md": rows, "web/index.html": links[:3]}
 
 
+def restore_previous(path, content, known, latest):
+    # Repair only an exact one-release rollback of a generated block.
+    previous = render({k: v for k, v in known.items() if k != latest})[path]
+    if path == "README.md":
+        start, end = "| Snapshot | Dataset DOI |\n| --- | --- |\n", "\n\n"
+    else:
+        start = '      <h2 id="archives">Weekly snapshots on Zenodo</h2>\n'
+        end = f'\n      <a href="https://doi.org/{CONCEPT}" rel="noreferrer">All weekly snapshots'
+    old = start + "\n".join(previous) + end
+    require(previous and content.count(start) == 1 and content.count(old) == 1
+            and known[latest] not in content, "Review the weekly links in " + path)
+    return old, start, end
+
+
 def update(known, result, check):
     before, after = render(known), render(result)
     changes = {}
+    restore = False
     for path, rows in before.items():
         content = Path(path).read_text(encoding="utf-8")
         old = "\n".join(rows)
-        require(content.count(old) == 1, "Review the weekly links in " + path)
-        changes[Path(path)] = content.replace(old, "\n".join(after[path]))
-    if result == known:
+        start = end = ""
+        if content.count(old) != 1:
+            require(not check, "Review the weekly links in " + path)
+            old, start, end = restore_previous(path, content, known, max(known))
+            restore = True
+        updated = content.replace(old, start + "\n".join(after[path]) + end)
+        if updated != content:
+            changes[Path(path)] = updated
+    if not changes and result == known:
         print("Weekly links are current.")
         return
     require(not check, "Verified weekly links are waiting for synchronization.")
-    changes[INDEX] = json.dumps(result, indent=2) + "\n"
+    if restore:
+        day = max(known)
+        record = read(ZEN + known[day].split(".")[-1])
+        require(check_record(record) == (day, known[day]), "Cannot restore an unverified citation.")
+        verify(record)
+    if result != known:
+        changes[INDEX] = json.dumps(result, indent=2) + "\n"
     for path, text in changes.items():
-        if path == INDEX or path.read_text(encoding="utf-8") != text:
-            path.write_text(text, encoding="utf-8", newline="\n")
+        path.write_text(text, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

@@ -9,6 +9,7 @@ import tarfile
 import unittest
 from unittest.mock import patch
 
+import check_explorer as explorer
 import monitor_weekly as monitor
 
 DAY = "2027-01-04"
@@ -16,6 +17,44 @@ KEY = "10.5281/zenodo.12345678"
 
 
 class Monitor(unittest.TestCase):
+    @patch("check_explorer.record_for")
+    def test_repair_does_not_fall_back_to_an_older_snapshot(self, record):
+        self.assertEqual(explorer.plan(DAY, "snapshot-2026-12-28", {DAY: KEY}), "pending")
+        self.assertEqual(explorer.plan(DAY, "snapshot-" + DAY, {"2026-12-28": KEY}), "pending")
+        record.assert_not_called()
+        record.return_value = {"doi": KEY + "1"}
+        with self.assertRaises(ValueError):
+            explorer.plan(DAY, "snapshot-" + DAY, {DAY: KEY})
+
+    @patch("check_explorer.record_for", return_value={"doi": KEY})
+    @patch("check_explorer.links")
+    @patch("check_explorer.github_files", return_value={"snapshot": b"data"})
+    @patch("check_explorer.copies", return_value=True)
+    @patch("check_explorer.deployed", return_value=True)
+    def test_refresh_only_after_archive_and_doi_agree(self, live, copies, files, links, record):
+        args = DAY, "snapshot-" + DAY, {DAY: KEY}
+        checks = links.return_value = {name: lambda: True for name in
+                                       ("DataCite registration", "DOI destination", "Explorer citation")}
+        self.assertEqual(explorer.plan(*args), "current")
+        live.return_value = False
+        self.assertEqual(explorer.plan(*args), "refresh")
+        live.side_effect = TimeoutError()
+        with self.assertRaises(TimeoutError):
+            explorer.plan(*args)
+        live.side_effect = monitor.HTTPError("site", 404, "missing", {}, None)
+        self.assertEqual(explorer.plan(*args), "refresh")
+        checks["Explorer citation"] = lambda: False
+        self.assertEqual(explorer.plan(*args), "refresh")
+        copies.return_value = False
+        with self.assertRaises(ValueError):
+            explorer.plan(*args)
+        copies.return_value = True
+        for name in ("DataCite registration", "DOI destination"):
+            checks[name] = lambda: False
+            with self.assertRaises(ValueError):
+                explorer.plan(*args)
+            checks[name] = lambda: True
+
     def test_monday_is_stable_across_retry_and_year_boundary(self):
         self.assertEqual(monitor.monday(date(2027, 1, 1)), "2026-12-28")
         for d in (4, 5, 10):

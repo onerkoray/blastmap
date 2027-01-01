@@ -7,6 +7,8 @@ on:
     branches: [main]
   schedule:
     - cron: '11 4 * * *'
+    # Monday catch-up only synchronizes public citations and the explorer.
+    - cron: '11 14 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -33,7 +35,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Match releases to scheduled publication steps
-        if: github.event_name != 'workflow_dispatch'
+        id: match
+        if: github.event_name == 'workflow_run' || github.event.schedule == '11 4 * * *'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -47,7 +50,7 @@ jobs:
             (cd "$RUNNER_TEMP/$tag" && python3 -B "$GITHUB_WORKSPACE/scripts/archive_weekly.py" --check "$tag")
           done < "$RUNNER_TEMP/weekly-tags"
       - name: Publish verified releases in date order
-        if: github.event_name != 'workflow_dispatch'
+        if: steps.match.outcome == 'success'
         env:
           ZENODO_TOKEN: ${{ secrets.ZENODO_TOKEN }}
         run: |
@@ -71,22 +74,36 @@ jobs:
       - name: Verify files and DataCite metadata
         run: |
           python3 -B scripts/test_weekly_links.py
+          python3 -B scripts/test_monitor_weekly.py
           python3 -B scripts/weekly_links.py
           git diff --check
           node scripts/kit/kit.mjs check web
       - name: Update the citations and refresh the explorer
         env:
           GH_TOKEN: ${{ github.token }}
+          CATCH_UP: ${{ github.event.schedule == '11 14 * * 1' }}
         run: |
           set -euo pipefail
-          if git diff --quiet -- docs/weekly.json; then
-            doi=$(jq -r 'to_entries | max_by(.key).value' docs/weekly.json)
-            curl -fsS --retry 3 https://blastmap.korayoner.dev/ > "$RUNNER_TEMP/live.html"
-            if grep -Fq "href=\"https://doi.org/$doi\"" "$RUNNER_TEMP/live.html"; then exit 0; fi
-          else
+          if [[ "$CATCH_UP" == true ]]; then
+            tag=$(gh release list --limit 50 --json tagName --jq '[.[] | select(.tagName | startswith("snapshot-"))][0].tagName // ""')
+            plan=$(python3 -B scripts/check_explorer.py "$tag")
+            echo "Explorer check: $plan" >> "$GITHUB_STEP_SUMMARY"
+            [[ "$plan" != pending ]] || exit 0
+          fi
+          if ! git diff --quiet -- docs/weekly.json README.md web/index.html; then
             git add -- docs/weekly.json README.md web/index.html
             git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Update verified weekly dataset citations"
             gh auth setup-git
             git push origin HEAD:main
+            echo "Synchronized verified citations." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$CATCH_UP" != true ]]; then
+            doi=$(jq -r 'to_entries | max_by(.key).value' docs/weekly.json)
+            curl -fsS --retry 3 https://blastmap.korayoner.dev/ > "$RUNNER_TEMP/live.html"
+            if grep -Fq "href=\"https://doi.org/$doi\"" "$RUNNER_TEMP/live.html"; then exit 0; fi
+          fi
+          if [[ "$CATCH_UP" == true ]]; then
+            [[ "$plan" == refresh ]] || exit 0
+            active=$(gh run list --workflow pages.yml --branch main --limit 10 --json status --jq '[.[] | select(.status != "completed")] | length')
+            [[ "$active" == 0 ]] || exit 0
           fi
           gh workflow run pages.yml --ref main

@@ -91,6 +91,16 @@ date and licence. The README retains the history and the explorer shows
 the latest three. Run `python3 -B scripts/weekly_links.py --check` from the
 repository root to recheck the entire index without writing changes.
 
+On Mondays at 14:11 UTC a second link sync handles late DOI registrations.
+It has no deposit step. A citation block that exactly matches the preceding
+edition can be restored after its missing version is verified again.
+Custom edits require review. The sync compares both live data files with
+the verified archive even when the citation looks current. It requests
+a Pages rebuild only for missing or stale content and skips an active
+deployment. Registry conflicts and service errors block the repair.
+The directory and research catalogue retry their import at 15:43 UTC
+before the last scheduled check.
+
 If an older GitHub release needs manual recovery, run
 **Measure** with `archive_tag` set to the exact `snapshot-YYYY-MM-DD` tag.
 This path checks both release digests and the checksum file, then verifies

@@ -126,6 +126,35 @@ class Publication(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "digest"):
             links.verify(item)
 
+    @patch("weekly_links.verify")
+    @patch("weekly_links.read")
+    def test_restore_exact_previous_citations_only_after_reverification(self, read, verify):
+        new = {DAY: KEY, **self.known}
+        original = {p: Path(p).read_bytes() for p in links.render(new)}
+        links.update(self.known, new, False)
+        expected = {p: Path(p).read_bytes() for p in original}
+        for p, content in original.items():
+            Path(p).write_bytes(content)
+        index = links.INDEX.read_bytes()
+        read.return_value = record()
+        with self.assertRaises(SystemExit):
+            links.update(new, new, True)
+        read.assert_not_called()
+        read.return_value = record(DAY, KEY + "1")
+        with self.assertRaises(SystemExit):
+            links.update(new, new, False)
+        read.return_value = record()
+        verify.side_effect = SystemExit("unconfirmed")
+        with self.assertRaises(SystemExit):
+            links.update(new, new, False)
+        self.assertEqual(original, {p: Path(p).read_bytes() for p in original})
+        verify.side_effect = None
+        links.update(new, new, False)
+        links.update(new, new, False)
+        self.assertEqual(verify.call_count, 2)
+        self.assertEqual(expected, {p: Path(p).read_bytes() for p in original})
+        self.assertEqual(index, links.INDEX.read_bytes())
+
     def test_manual_edits_preserved(self):
         original = links.INDEX.read_bytes()
         Path("web/index.html").write_text("edited")
