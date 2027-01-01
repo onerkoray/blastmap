@@ -164,6 +164,18 @@ top 100,000.
   Modern Web Services: Have We Learned from the Mirai-Dyn Incident?* (IMC
   2020), and on the Tranco list (Le Pochat et al., NDSS 2019).
 
+### Weekly snapshots on Zenodo
+
+To reproduce a result, cite the DOI for the week you analysed.
+Each archive includes the observations, the measurement manifest and a
+separate SHA-256 checksum.
+
+| Snapshot | Dataset DOI |
+| --- | --- |
+| 28 Dec 2026 | [10.5281/zenodo.25862754](https://doi.org/10.5281/zenodo.25862754) |
+| 21 Dec 2026 | [10.5281/zenodo.25862738](https://doi.org/10.5281/zenodo.25862738) |
+| 14 Dec 2026 | [10.5281/zenodo.25208423](https://doi.org/10.5281/zenodo.25208423) |
+
 Source code · Software Heritage [`swh:1:rev:f6a1517ff56ea69f214f6f3db86c0f559c69a230`](https://archive.softwareheritage.org/swh:1:rev:f6a1517ff56ea69f214f6f3db86c0f559c69a230/)
 
 ## Project layout

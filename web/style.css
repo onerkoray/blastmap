@@ -127,6 +127,11 @@ td.via { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
 .spof li span { display: block; font-size: 12px; color: var(--muted); }
 .ok-line { color: var(--ok); font-weight: 550; }
 
+.archives { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.archives a { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; padding: 8px 0; font-size: 12px; color: var(--accent); text-decoration: none; }
+.archives time { color: var(--text); font-variant-numeric: tabular-nums; }
+.archives a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
 .foot { grid-column: 1 / -1; }
 .foot #caveat { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
