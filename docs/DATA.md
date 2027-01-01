@@ -74,7 +74,24 @@ record, which gives every snapshot a DOI:
 - large snapshots (`large-YYYY-MM-DD`, top 100,000, occasional): a record
   of their own, "blastmap: large snapshots (top 100,000) of …".
 
-If the weekly release is already on GitHub and archiving failed, run
+### Weekly publication
+
+After Monday's scheduled Measure run, Weekly dataset publication matches
+the release to the successful publication step on the same main revision.
+It checks the manifest date, expected files, sensitive strings and SHA-256
+digests before publishing a CC BY 4.0 version of the weekly Zenodo series.
+The daily retry at 04:11 UTC processes outstanding scheduled releases in
+date order. Manual runs of Weekly dataset publication only sync public links.
+Manual Measure runs keep their draft and publication controls.
+
+The public [weekly index](weekly.json) covers regular releases since
+14 December 2026. Each new entry requires matching GitHub and Zenodo bytes
+and a findable DataCite DOI with the correct author identifier, series,
+date and licence. The README retains the history and the explorer shows
+the latest three. Run `python3 -B scripts/weekly_links.py --check` from the
+repository root to recheck the entire index without writing changes.
+
+If an older GitHub release needs manual recovery, run
 **Measure** with `archive_tag` set to the exact `snapshot-YYYY-MM-DD` tag.
 This path checks both release digests and the checksum file, then verifies
 the Zenodo files. It does not collect data or create a GitHub release.

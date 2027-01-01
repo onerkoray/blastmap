@@ -34,7 +34,7 @@ concurrency:
 jobs:
   archive:
     name: Archive an existing release
-    if: github.event_name == 'workflow_dispatch' && inputs.archive_tag != ''
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.archive_tag != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -120,8 +120,9 @@ jobs:
             cat diff.txt
             echo '```'
           } > notes.md
+          tar --owner=0 --group=0 --numeric-owner -czf "$s.tar.gz" "$s"
+          python3 -B scripts/archive_weekly.py --inspect "$s"
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
-          tar -czf "$s.tar.gz" "$s"
           sha256sum "$s.tar.gz" > "$s.tar.gz.sha256"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -131,28 +132,24 @@ jobs:
             snapshot-${{ env.day }}.tar.gz.sha256
             notes.md
           retention-days: 90
-      - name: Publish
+      - name: Publish GitHub snapshot
         if: env.PUBLISH == 'true'
         run: |
           s="snapshot-$day"
           gh release create "$s" "$s.tar.gz" "$s.tar.gz.sha256" --target "$GITHUB_SHA" \
             --title "Snapshot $day (top $TOP)" --notes-file notes.md
-          gh workflow run pages.yml --ref main
-      # The release's source code is archived by Zenodo's GitHub integration;
-      # the snapshot itself goes to a dataset record of its own, one version
-      # per release. Needs the ZENODO_TOKEN secret; the version stays a draft
-      # for review unless the repository variable ZENODO_PUBLISH is "true".
-      - name: Deposit the snapshot on Zenodo
-        if: env.PUBLISH == 'true'
+
+      # Scheduled releases go through weekly.yml, which can retry without measuring again.
+      - name: Prepare a manually requested dataset
+        if: github.event_name == 'workflow_dispatch' && env.PUBLISH == 'true' && github.ref == 'refs/heads/main'
         env:
           ZENODO_TOKEN: ${{ secrets.ZENODO_TOKEN }}
           ZENODO_PUBLISH: ${{ vars.ZENODO_PUBLISH }}
         run: |
-          publish=""
-          [ "$ZENODO_PUBLISH" = "true" ] && publish="--publish"
-          scripts/zenodo_deposit.py \
-            --title "blastmap: weekly snapshots of the web's DNS, CDN, hosting and certificate dependencies" \
-            --version "$day" --description-file notes.md --license cc-by-4.0 \
-            --keyword "internet measurement" --keyword DNS --keyword CDN --keyword resilience --keyword "third-party dependencies" \
-            --related https://github.com/onerkoray/blastmap \
-            --file "snapshot-$day.tar.gz" --file "snapshot-$day.tar.gz.sha256" $publish
+          set -euo pipefail
+          tag="snapshot-$day"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > release.json
+          args=()
+          if [[ "$ZENODO_PUBLISH" == true ]]; then args+=(--publish); fi
+          python3 -B scripts/archive_weekly.py "$tag" "${args[@]}"
+          gh workflow run pages.yml --ref main

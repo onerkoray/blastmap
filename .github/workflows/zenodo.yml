@@ -19,6 +19,8 @@ permissions:
 
 jobs:
   deposit:
+    if: github.ref == 'refs/heads/main'
+    concurrency: measure
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -31,7 +33,12 @@ jobs:
       - name: Download the release
         run: |
           case "$TAG" in
-            snapshot-*) echo "title=blastmap: weekly snapshots of the web's DNS, CDN, hosting and certificate dependencies" >> "$GITHUB_ENV" ;;
+            snapshot-*)
+              [[ "$TAG" =~ ^snapshot-[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
+              gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > release.json
+              gh release download "$TAG" -p "$TAG.tar.gz" -p "$TAG.tar.gz.sha256"
+              python3 -B scripts/archive_weekly.py --check "$TAG"
+              exit 0 ;;
             large-*) echo "title=blastmap: large snapshots (top 100,000) of the web's DNS, CDN, hosting and certificate dependencies" >> "$GITHUB_ENV" ;;
             *) echo "not a data release tag: $TAG (software releases: software.yml)"; exit 1 ;;
           esac
@@ -44,6 +51,10 @@ jobs:
         run: |
           publish=""
           [ "${{ inputs.publish }}" = "true" ] && publish="--publish"
+          if [[ "$TAG" == snapshot-* ]]; then
+            python3 -B scripts/archive_weekly.py "$TAG" $publish
+            exit 0
+          fi
           files=""
           for f in release/*; do files="$files --file $f"; done
           scripts/zenodo_deposit.py --title "$title" --version "${TAG#*-}" --description-file notes.md --license cc-by-4.0 \

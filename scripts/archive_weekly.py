@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import tarfile
 import time
 
 from zenodo_deposit import CREATOR, Zenodo, find, remove_file
@@ -23,6 +24,29 @@ def require(condition, message):
         raise SystemExit(message)
 
 
+def check_payload(tag):
+    """Reject unexpected files, local paths and common credential formats before publication."""
+    require(re.fullmatch(r"snapshot-[0-9]{4}-[0-9]{2}-[0-9]{2}", tag), "Invalid weekly release tag.")
+    names = {tag + "/manifest.json", tag + "/observations.jsonl"}
+    sensitive = re.compile(rb"(?i)(?:[a-z]:[\\/]+users[\\/]|/(?:home|root|users|tmp)/|"
+                           rb"gh[pousr]_[a-z0-9]{25,}|github_pat_|bearer\s+[\w.-]{16,}|"
+                           rb"-----BEGIN [A-Z ]*PRIVATE KEY|https?://[^/\s]+:[^/\s]+@)")
+    with tarfile.open(tag + ".tar.gz", "r|gz") as archive:
+        for entry in archive:
+            if entry.isdir() and entry.name == tag:
+                continue
+            require(entry.isfile() and entry.name in names and 0 < entry.size <= 128 * 1024**2,
+                    "Unexpected weekly archive entry.")
+            names.remove(entry.name)
+            data = archive.extractfile(entry).read()
+            require(not sensitive.search(data), "Review weekly data before publication.")
+            if entry.name.endswith("/manifest.json"):
+                manifest = json.loads(data)
+                require(manifest["started_at"][:10] == tag[9:] and manifest["sites"] > 0,
+                        "Snapshot manifest does not match the release.")
+    require(not names, "Incomplete weekly archive.")
+
+
 def release_files(tag, release):
     require(re.fullmatch(r"snapshot-[0-9]{4}-[0-9]{2}-[0-9]{2}", tag), "Invalid weekly release tag.")
     datetime.date.fromisoformat(tag[9:])
@@ -31,6 +55,8 @@ def release_files(tag, release):
     archive = tag + ".tar.gz"
     sidecar = archive + ".sha256"
     assets = {a["name"]: a["digest"] for a in release["assets"]}
+    require(len(assets) == len(release["assets"]) == 2 and set(assets) == {archive, sidecar},
+            "Unexpected GitHub release assets.")
     expected = {}
     for name in (archive, sidecar):
         content = Path(name).read_bytes()
@@ -134,8 +160,12 @@ if __name__ == "__main__":
     parser.add_argument("tag")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true")
+    mode.add_argument("--inspect", action="store_true")
     mode.add_argument("--publish", action="store_true")
     args = parser.parse_args()
+    check_payload(args.tag)
+    if args.inspect:
+        raise SystemExit(0)
     files = release_files(args.tag, json.loads(Path("release.json").read_text(encoding="utf-8")))
     if not args.check:
         token = os.environ.get("ZENODO_TOKEN")

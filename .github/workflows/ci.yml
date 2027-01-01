@@ -37,6 +37,7 @@ jobs:
         run: |
           python3 scripts/test_zenodo_deposit.py
           python3 scripts/test_archive_weekly.py
+          python3 scripts/test_weekly_links.py
 
   msrv:
     name: MSRV 1.89
